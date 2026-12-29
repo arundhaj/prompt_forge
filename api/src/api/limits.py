@@ -1,0 +1,13 @@
+"""Input limits shared by the options endpoint and (later) request validation.
+
+Keep in step with the CHECK constraints in migrations/versions/0001_initial_schema.py.
+"""
+
+MAX_DRAFT_CHARS = 10_000
+MAX_INSTRUCTION_CHARS = 10_000
+MAX_TITLE_CHARS = 80
+MAX_NOTE_CHARS = 120
+MAX_CONTENT_CHARS = 100_000
+MAX_FILES = 10
+MAX_FILE_BYTES = 1_048_576
+FILE_EXTENSIONS = (".md", ".txt", ".json", ".yaml", ".yml", ".py", ".ts", ".sql", ".pdf")

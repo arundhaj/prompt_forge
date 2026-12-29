@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Prompt Forge — Material Design 3 Workbench (UI mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+<style>
+/* ==========================================================================
+   M3 COLOR TOKENS (indigo seed #3F51B5, same as web/src/theme.ts)
+   ========================================================================== */
+:root, [data-theme="light"] {
+  --md-primary:#3F51B5; --md-on-primary:#FFFFFF; --md-primary-container:#E0E4FF; --md-on-primary-container:#00105C;
+  --md-secondary:#585E71; --md-secondary-container:#DCE2F9; --md-on-secondary-container:#151B2C;
+  --md-tertiary-container:#FED7F9; --md-on-tertiary-container:#2B122B;
+  --md-surface:#F8F9FC; --md-sc-lowest:#FFFFFF; --md-sc-low:#F2F4F8; --md-sc:#ECEEF4; --md-sc-high:#E6E8EE; --md-sc-highest:#E0E2E9;
+  --md-on-surface:#1A1C22; --md-on-surface-variant:#444752; --md-outline:#747783; --md-outline-variant:#C4C6D2;
+  --md-error:#BA1A1A; --md-error-container:#FFDAD6; --md-on-error-container:#410002;
+  --md-success-container:#D4F5DC; --md-on-success-container:#073818;
+  --md-warning-container:#FEF0C7; --md-on-warning-container:#5C3D00;
+  --md-scrim:rgba(15,18,28,.36); --md-inverse-surface:#2F3036; --md-inverse-on-surface:#F1F0F7;
+}
+[data-theme="dark"] {
+  --md-primary:#BAC3FF; --md-on-primary:#08218A; --md-primary-container:#25389C; --md-on-primary-container:#E0E4FF;
+  --md-secondary:#C0C6DD; --md-secondary-container:#404659; --md-on-secondary-container:#DCE2F9;
+  --md-tertiary-container:#5A3D58; --md-on-tertiary-container:#FED7F9;
+  --md-surface:#111318; --md-sc-lowest:#0C0E13; --md-sc-low:#191B22; --md-sc:#1D2027; --md-sc-high:#282B33; --md-sc-highest:#33363F;
+  --md-on-surface:#E3E4EC; --md-on-surface-variant:#C4C6D2; --md-outline:#8E909C; --md-outline-variant:#444752;
+  --md-error:#FFB4AB; --md-error-container:#690005; --md-on-error-container:#FFDAD6;
+  --md-success-container:#143D22; --md-on-success-container:#B7F0C5;
+  --md-warning-container:#4D3500; --md-on-warning-container:#FFE08A;
+  --md-scrim:rgba(0,0,0,.56); --md-inverse-surface:#E3E4EC; --md-inverse-on-surface:#2F3036;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{height:100%;width:100%;overflow:hidden;font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;background:var(--md-surface);color:var(--md-on-surface);-webkit-font-smoothing:antialiased;font-size:14px;line-height:1.5}
+button,input,select,textarea{font-family:inherit;color:inherit}
+.mono{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,monospace}
+.ms{font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;word-wrap:normal;direction:ltr;font-feature-settings:'liga';font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 20;font-size:20px;user-select:none;vertical-align:middle}
+.ms.fill{font-variation-settings:'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 20}
+/* Offline / blocked font fallback: hide ligature text instead of showing words like "auto_fix_high" */
+.no-icons .ms{font-size:0!important;width:0;overflow:hidden}
+:focus-visible{outline:2px solid var(--md-primary);outline-offset:2px}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--md-outline-variant);border-radius:999px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip-link{position:absolute;left:8px;top:-48px;z-index:500;background:var(--md-primary);color:var(--md-on-primary);padding:8px 14px;border-radius:999px;text-decoration:none;font-weight:600}
+.skip-link:focus{top:8px}
+
+/* ==========================================================================
+   APP SHELL + NAVIGATION RAIL
+   ========================================================================== */
+.app-shell{display:flex;height:100vh;height:100dvh;width:100vw;overflow:hidden}
+.nav-rail{width:80px;flex-shrink:0;background:var(--md-sc);display:flex;flex-direction:column;align-items:center;padding:16px 0;gap:12px;border-right:1px solid var(--md-outline-variant);z-index:60}
+.fab-wrap{display:flex;flex-direction:column;align-items:center;gap:4px;margin-bottom:8px}
+.m3-fab{min-width:56px;height:56px;border-radius:16px;border:none;background:var(--md-primary-container);color:var(--md-on-primary-container);display:flex;align-items:center;justify-content:center;gap:12px;cursor:pointer;font-weight:600;font-size:14px;transition:filter .15s,transform .12s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.m3-fab:hover{filter:brightness(.96)}.m3-fab:active{transform:scale(.96)}
+.m3-fab .ms{font-size:24px}
+.fab-label{display:none}
+.fab-cap{font-size:11px;font-weight:500;color:var(--md-on-surface-variant);letter-spacing:.02em}
+.nav-items{display:flex;flex-direction:column;gap:12px;width:100%;align-items:center;flex:1;list-style:none}
+.nav-items li{width:100%;display:flex;justify-content:center}
+.nav-item{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:none;color:var(--md-on-surface-variant);cursor:pointer;width:100%;padding:2px 0;position:relative}
+.nav-pill{width:56px;height:32px;border-radius:999px;display:flex;align-items:center;justify-content:center;transition:background-color .15s;position:relative}
+.nav-item:hover .nav-pill{background:var(--md-sc-highest)}
+.nav-item[aria-current="page"]{color:var(--md-on-surface);font-weight:600}
+.nav-item[aria-current="page"] .nav-pill{background:var(--md-secondary-container);color:var(--md-on-secondary-container)}
+.nav-item[aria-current="page"] .ms{font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 20}
+.nav-label{font-size:11px;letter-spacing:.02em}
+.nav-count{position:absolute;top:-4px;right:2px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--md-primary);color:var(--md-on-primary);font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.nav-bottom{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:8px}
+.nav-scrim{position:fixed;inset:0;background:var(--md-scrim);z-index:55;display:none}
+.main-column{flex:1;display:flex;flex-direction:column;min-width:0;height:100%}
+
+/* ==========================================================================
+   TOP APP BAR
+   ========================================================================== */
+.top-app-bar{height:64px;flex-shrink:0;background:var(--md-surface);border-bottom:1px solid var(--md-outline-variant);display:flex;align-items:center;justify-content:space-between;padding:0 20px;gap:12px;z-index:15}
+.app-bar-left{display:flex;align-items:center;gap:12px;min-width:0;flex:1}
+.m3-icon-btn.menu-btn{display:none}
+.brand-mark{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;color:var(--md-primary);white-space:nowrap;letter-spacing:-.01em}
+.brand-divider{width:1px;height:20px;background:var(--md-outline-variant);flex-shrink:0}
+.prompt-title-input{font-size:15px;font-weight:600;background:transparent;border:1px solid transparent;border-radius:8px;padding:4px 8px;min-width:120px;max-width:320px;width:100%;transition:background-color .15s,border-color .15s}
+.prompt-title-input:hover{background:var(--md-sc-low)}
+.prompt-title-input:focus{outline:none;background:var(--md-sc-lowest);border-color:var(--md-primary)}
+.view-title{font-size:15px;font-weight:600}
+.status-chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--md-outline-variant);background:var(--md-sc-lowest);color:var(--md-on-surface-variant);font-size:12px;font-weight:500;white-space:nowrap;flex-shrink:0}
+.status-chip.unsaved{background:var(--md-warning-container);color:var(--md-on-warning-container);border-color:transparent}
+.status-chip.viewing{background:var(--md-tertiary-container);color:var(--md-on-tertiary-container);border-color:transparent}
+.status-dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+.app-bar-right{display:flex;align-items:center;gap:8px;flex-shrink:0}
+
+/* BUTTONS */
+.m3-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 20px;border-radius:999px;font-size:14px;font-weight:500;cursor:pointer;border:none;transition:background-color .15s,filter .15s,transform .1s;white-space:nowrap}
+.m3-btn:active:not(:disabled){transform:scale(.98)}
+.m3-btn:disabled{opacity:.45;cursor:not-allowed}
+.m3-btn-filled{background:var(--md-primary);color:var(--md-on-primary)}
+.m3-btn-filled:hover:not(:disabled){filter:brightness(1.08)}
+.m3-btn-tonal{background:var(--md-secondary-container);color:var(--md-on-secondary-container)}
+.m3-btn-tonal:hover:not(:disabled){filter:brightness(.95)}
+.m3-btn-outlined{background:transparent;color:var(--md-primary);border:1px solid var(--md-outline)}
+.m3-btn-outlined:hover:not(:disabled){background:var(--md-sc-low)}
+.m3-btn-text{background:transparent;color:var(--md-primary);padding:0 12px;height:36px}
+.m3-btn-text:hover:not(:disabled){background:var(--md-sc-high)}
+.m3-btn-sm{height:32px;padding:0 14px;font-size:12px}
+.m3-btn-sm.m3-btn-text{padding:0 10px}
+.m3-icon-btn{width:40px;height:40px;border-radius:999px;border:none;background:transparent;color:var(--md-on-surface-variant);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;position:relative;transition:background-color .15s,color .15s;flex-shrink:0}
+.m3-icon-btn:hover:not(:disabled){background:var(--md-sc-high);color:var(--md-on-surface)}
+.m3-icon-btn[aria-pressed="true"],.m3-icon-btn[aria-expanded="true"]{background:var(--md-secondary-container);color:var(--md-on-secondary-container)}
+.m3-icon-btn:disabled{opacity:.38;cursor:not-allowed}
+.icon-badge{position:absolute;top:4px;right:4px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--md-primary);color:var(--md-on-primary);font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center}
+
+/* MENU */
+.menu-wrapper{position:relative}
+.m3-menu{position:absolute;bottom:calc(100% + 6px);right:0;min-width:190px;background:var(--md-sc-lowest);border:1px solid var(--md-outline-variant);border-radius:12px;padding:6px;z-index:50;display:none;flex-direction:column;box-shadow:0 4px 16px rgba(0,0,0,.15)}
+.m3-menu.open{display:flex}
+.m3-menu-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border:none;background:transparent;font-size:13px;border-radius:8px;cursor:pointer;text-align:left}
+.m3-menu-item:hover,.m3-menu-item:focus-visible{background:var(--md-sc)}
+
+/* MOBILE TABS */
+.mobile-tabs{display:none;background:var(--md-surface);border-bottom:1px solid var(--md-outline-variant);flex-shrink:0}
+.mobile-tab{flex:1;height:44px;background:none;border:none;border-bottom:2px solid transparent;color:var(--md-on-surface-variant);font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+.mobile-tab[aria-pressed="true"]{color:var(--md-primary);border-bottom-color:var(--md-primary)}
+
+/* VIEWS */
+.views{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+.workspace{flex:1;display:flex;min-height:0;position:relative;overflow:hidden}
+
+/* ==========================================================================
+   STUDIO PANE
+   ========================================================================== */
+.studio-pane{width:38%;min-width:340px;max-width:480px;background:var(--md-sc-low);border-right:1px solid var(--md-outline-variant);display:flex;flex-direction:column;height:100%}
+.studio-scroll{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:20px}
+.section-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--md-on-surface-variant);margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;min-height:24px}
+.config-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.m3-field{display:flex;flex-direction:column;gap:6px}
+.m3-field-label{font-size:12px;font-weight:500;color:var(--md-on-surface-variant)}
+.m3-select,.m3-input{height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--md-outline);background:var(--md-sc-lowest);font-size:13px;font-weight:500;width:100%}
+.m3-select{appearance:none;padding-right:32px;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' height='20' viewBox='0 -960 960 960' width='20' fill='%23747783'%3E%3Cpath d='M480-344 240-584l56-56 184 184 184-184 56 56-240 240Z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center}
+.m3-select:focus,.m3-input:focus{outline:none;border-color:var(--md-primary);box-shadow:0 0 0 1px var(--md-primary)}
+.m3-select option{background:var(--md-sc-lowest);color:var(--md-on-surface)}
+.help-text{font-size:11.5px;color:var(--md-on-surface-variant);margin-top:6px;display:flex;justify-content:space-between;gap:8px}
+.help-text.error{color:var(--md-error)}
+.chip-group{display:flex;flex-wrap:wrap;gap:8px}
+.m3-filter-chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--md-outline-variant);background:var(--md-sc-lowest);color:var(--md-on-surface-variant);font-size:12px;font-weight:500;cursor:pointer;transition:background-color .15s}
+.m3-filter-chip:hover{background:var(--md-sc)}
+.m3-filter-chip[aria-pressed="true"]{background:var(--md-secondary-container);color:var(--md-on-secondary-container);border-color:transparent}
+.m3-filter-chip .check-icon{display:none;font-size:16px}
+.m3-filter-chip[aria-pressed="true"] .check-icon{display:inline-block}
+.m3-textarea{width:100%;min-height:160px;padding:14px;border-radius:12px;border:1px solid var(--md-outline);background:var(--md-sc-lowest);font-size:13.5px;line-height:1.55;resize:vertical}
+.m3-textarea:focus{outline:none;border-color:var(--md-primary);box-shadow:0 0 0 1px var(--md-primary)}
+.m3-textarea.over{border-color:var(--md-error);box-shadow:0 0 0 1px var(--md-error)}
+.dropzone{border:1.5px dashed var(--md-outline);border-radius:12px;background:var(--md-sc);padding:14px;text-align:center;cursor:pointer;transition:background-color .15s,border-color .15s;display:flex;flex-direction:column;align-items:center;gap:4px}
+.dropzone:hover,.dropzone.dragover{background:var(--md-primary-container);border-color:var(--md-primary)}
+.dropzone-title{font-size:13px;font-weight:500}
+.dropzone-sub{font-size:11.5px;color:var(--md-on-surface-variant)}
+.dropzone:hover .dropzone-sub,.dropzone.dragover .dropzone-sub{color:var(--md-on-primary-container)}
+.file-chips{display:flex;flex-direction:column;gap:8px;margin-top:10px;list-style:none}
+.m3-input-chip{display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 6px 4px 10px;border-radius:10px;border:1px solid var(--md-outline-variant);background:var(--md-sc-lowest);font-size:12px;font-weight:500}
+.file-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.file-meta{color:var(--md-on-surface-variant);font-size:11px;white-space:nowrap;font-weight:400}
+.type-tag{font-size:10px;font-weight:700;padding:1px 6px;border-radius:6px;background:var(--md-tertiary-container);color:var(--md-on-tertiary-container);letter-spacing:.04em}
+.chip-remove{background:none;border:none;color:var(--md-on-surface-variant);cursor:pointer;display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;flex-shrink:0}
+.chip-remove:hover{background:var(--md-sc-high);color:var(--md-on-surface)}
+.studio-footer{padding:16px 20px;border-top:1px solid var(--md-outline-variant);background:var(--md-sc-low);flex-shrink:0}
+.forge-btn{width:100%;height:44px;justify-content:space-between;padding:0 18px}
+.forge-btn-left{display:flex;align-items:center;gap:8px}
+.kbd-hint{font-size:11px;padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.18);font-family:'JetBrains Mono',monospace}
+
+/* ==========================================================================
+   ARTIFACT PANE
+   ========================================================================== */
+.artifact-pane{flex:1;min-width:0;padding:16px;background:var(--md-surface);display:flex;flex-direction:column;height:100%}
+.artifact-card{flex:1;min-height:0;background:var(--md-sc-lowest);border:1px solid var(--md-outline-variant);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.artifact-toolbar{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--md-outline-variant);gap:12px;flex-wrap:wrap}
+.m3-segmented{display:inline-flex;border:1px solid var(--md-outline);border-radius:999px;overflow:hidden;height:36px}
+.seg-btn{display:inline-flex;align-items:center;gap:6px;padding:0 14px;border:none;border-right:1px solid var(--md-outline);background:transparent;font-size:13px;font-weight:500;cursor:pointer}
+.seg-btn:last-child{border-right:none}
+.seg-btn:hover:not([aria-pressed="true"]){background:var(--md-sc-low)}
+.seg-btn[aria-pressed="true"]{background:var(--md-secondary-container);color:var(--md-on-secondary-container);font-weight:600}
+.seg-btn:focus-visible{outline-offset:-3px}
+.artifact-metrics{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--md-on-surface-variant);flex-wrap:wrap}
+.model-badge{padding:3px 10px;border-radius:999px;background:var(--md-sc);color:var(--md-on-surface);font-weight:500;font-size:11.5px;font-family:'Inter',sans-serif}
+.progress{position:absolute;left:0;right:0;top:0;height:3px;background:var(--md-primary-container);overflow:hidden;z-index:5}
+.progress::after{content:"";position:absolute;inset:0;width:35%;background:var(--md-primary);animation:slide 1s infinite ease-in-out}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+@media (prefers-reduced-motion:reduce){.progress::after{animation:none;width:100%}*{transition:none!important}}
+.view-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;background:var(--md-tertiary-container);color:var(--md-on-tertiary-container);font-size:13px;border-bottom:1px solid var(--md-outline-variant)}
+.view-banner .grow{flex:1;min-width:160px}
+.artifact-body{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;overflow:hidden}
+.artifact-editor{flex:1;width:100%;height:100%;border:none;resize:none;padding:20px 24px;background:transparent;font-family:'JetBrains Mono',monospace;font-size:13.5px;line-height:1.65;overflow-y:auto}
+.artifact-editor:focus{outline:none;box-shadow:inset 0 0 0 2px var(--md-primary)}
+.artifact-editor[readonly]{background:var(--md-sc-low)}
+.artifact-preview{flex:1;padding:24px 28px;overflow-y:auto;font-size:14.5px;line-height:1.7}
+.artifact-preview h1{font-size:20px;font-weight:700;margin:0 0 12px;padding-bottom:6px;border-bottom:1px solid var(--md-outline-variant)}
+.artifact-preview h2{font-size:16px;font-weight:600;margin:20px 0 8px;color:var(--md-primary)}
+.artifact-preview h3{font-size:14.5px;font-weight:600;margin:14px 0 6px}
+.artifact-preview p{margin-bottom:10px}
+.artifact-preview ul{margin:0 0 12px 22px}
+.artifact-preview li{margin-bottom:4px}
+.artifact-preview pre{background:var(--md-sc);padding:14px;border-radius:10px;overflow-x:auto;margin:12px 0;font-family:'JetBrains Mono',monospace;font-size:12.5px;line-height:1.5}
+.artifact-preview code{font-family:'JetBrains Mono',monospace;background:var(--md-sc);padding:2px 6px;border-radius:4px;font-size:12.5px}
+.artifact-preview pre code{background:none;padding:0}
+.var-pill,.xml-pill{display:inline-block;padding:1px 8px;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600}
+.var-pill{background:var(--md-tertiary-container);color:var(--md-on-tertiary-container)}
+.xml-pill{background:var(--md-primary-container);color:var(--md-on-primary-container);font-weight:500;padding:1px 6px}
+.empty-state{margin:auto;text-align:center;padding:32px 20px;color:var(--md-on-surface-variant);max-width:360px;font-size:13px}
+.empty-state .ms{font-size:36px;opacity:.55;display:block;margin:0 auto 8px}
+.empty-state strong{display:block;color:var(--md-on-surface);margin-bottom:4px;font-size:14px}
+/* Diff */
+.diff-wrap{flex:1;display:flex;flex-direction:column;min-height:0}
+.diff-header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--md-sc-low);border-bottom:1px solid var(--md-outline-variant);gap:12px;flex-wrap:wrap}
+.diff-controls{display:flex;align-items:center;gap:10px;font-size:13px}
+.diff-controls .m3-select{height:32px;font-size:12px;width:auto}
+.diff-stats{display:flex;gap:10px;font-size:12px;font-weight:600}
+.stat-add{color:var(--md-on-success-container);background:var(--md-success-container);padding:2px 8px;border-radius:999px}
+.stat-del{color:var(--md-on-error-container);background:var(--md-error-container);padding:2px 8px;border-radius:999px}
+.diff-text{flex:1;overflow-y:auto;font-family:'JetBrains Mono',monospace;font-size:13px;line-height:1.75;padding:18px 24px;white-space:pre-wrap;word-break:break-word}
+.diff-text ins{background:var(--md-success-container);color:var(--md-on-success-container);text-decoration:none;border-radius:3px;padding:1px 0}
+.diff-text del{background:var(--md-error-container);color:var(--md-on-error-container);text-decoration:line-through;border-radius:3px;padding:1px 0}
+.diff-legend{font-size:11.5px;color:var(--md-on-surface-variant)}
+/* Footer */
+.artifact-footer{display:flex;flex-direction:column;gap:10px;padding:10px 16px;border-top:1px solid var(--md-outline-variant);background:var(--md-sc-low)}
+.footer-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.quick-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.orig{margin-top:12px;border:1px solid var(--md-outline-variant);border-radius:12px;background:var(--md-sc-lowest)}
+.orig summary{cursor:pointer;padding:10px 14px;font-size:12.5px;font-weight:600;color:var(--md-on-surface-variant);border-radius:12px}
+.orig-body{padding:0 14px 12px;display:flex;flex-direction:column;gap:10px}
+.orig-text{font-size:12.5px;color:var(--md-on-surface-variant);white-space:pre-wrap;max-height:120px;overflow:auto;border-left:3px solid var(--md-outline-variant);padding-left:10px}
+.quick-chip{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--md-outline-variant);background:var(--md-sc-lowest);font-size:12px;font-weight:500;cursor:pointer}
+.quick-chip:hover:not(:disabled){background:var(--md-primary-container);color:var(--md-on-primary-container);border-color:transparent}
+.quick-chip:disabled{opacity:.45;cursor:not-allowed}
+.footer-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+
+/* ==========================================================================
+   HISTORY SHEET
+   ========================================================================== */
+.history-sheet{width:320px;flex-shrink:0;background:var(--md-sc);border-left:1px solid var(--md-outline-variant);display:flex;flex-direction:column;height:100%}
+.sheet-header{height:56px;padding:0 12px 0 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--md-outline-variant);flex-shrink:0}
+.sheet-title{font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+.timeline-list{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px;list-style:none}
+.version-card{padding:14px;border-radius:14px;background:var(--md-sc-lowest);border:1px solid var(--md-outline-variant);display:flex;flex-direction:column;gap:8px}
+.version-card.current{border-color:var(--md-primary)}
+.version-card.viewing{border-color:var(--md-tertiary-container);box-shadow:0 0 0 2px var(--md-on-tertiary-container) inset}
+.version-card.working{border-style:dashed;border-color:var(--md-on-warning-container);background:var(--md-warning-container);color:var(--md-on-warning-container)}
+.ver-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ver-badge-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ver-num{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;background:var(--md-sc-high)}
+.version-card.current .ver-num{background:var(--md-primary);color:var(--md-on-primary)}
+.origin-pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--md-secondary-container);color:var(--md-on-secondary-container)}
+.origin-pill.ai{background:var(--md-primary-container);color:var(--md-on-primary-container)}
+.origin-pill.snap{background:var(--md-tertiary-container);color:var(--md-on-tertiary-container)}
+.origin-pill .ms{font-size:13px}
+.ver-time{font-size:11px;color:var(--md-on-surface-variant)}
+.working .ver-time{color:inherit}
+.ver-summary{font-size:13px;line-height:1.4}
+.ver-meta{font-size:11px;color:var(--md-on-surface-variant);display:flex;gap:6px;flex-wrap:wrap}
+.ver-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.cur-tag{font-size:11.5px;color:var(--md-primary);font-weight:600;margin-left:auto}
+
+/* ==========================================================================
+   LIBRARY VIEW
+   ========================================================================== */
+.page-view{flex:1;min-height:0;overflow-y:auto;padding:24px;background:var(--md-surface)}
+.page-inner{max-width:920px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.page-head h1{font-size:22px;font-weight:700;letter-spacing:-.01em}
+.page-sub{color:var(--md-on-surface-variant);font-size:13px}
+.search-field{position:relative;flex:1;min-width:220px}
+.search-field .ms{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--md-on-surface-variant);pointer-events:none}
+.search-field input{width:100%;height:48px;border-radius:999px;border:1px solid var(--md-outline);background:var(--md-sc-lowest);padding:0 16px 0 44px;font-size:14px}
+.search-field input:focus{outline:none;border-color:var(--md-primary);box-shadow:0 0 0 1px var(--md-primary)}
+.lib-toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.lib-table-wrap{overflow-x:auto;border:1px solid var(--md-outline-variant);border-radius:16px;background:var(--md-sc-lowest)}
+.lib-table{width:100%;border-collapse:collapse;font-size:13px;min-width:720px}
+.lib-table caption{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.lib-table th,.lib-table td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--md-outline-variant);vertical-align:middle}
+.lib-table thead th{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--md-on-surface-variant);background:var(--md-sc-low);white-space:nowrap}
+.lib-table tbody tr:last-child th,.lib-table tbody tr:last-child td{border-bottom:none}
+.lib-table tbody tr{cursor:pointer;transition:background-color .15s}
+.lib-table tbody tr:hover{background:var(--md-sc-low)}
+.lib-table tbody tr.open{box-shadow:inset 3px 0 0 var(--md-primary);background:var(--md-sc-low)}
+.lib-table tbody th{font-weight:400}
+.lib-table .meta-chip{white-space:nowrap}
+.lib-title{font-size:14px;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lib-snippet{font-size:12px;color:var(--md-on-surface-variant);margin-top:2px;max-width:420px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sr-only-lib{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.lib-table .num,.lib-table .when{white-space:nowrap;color:var(--md-on-surface-variant)}
+.meta-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 10px;border-radius:8px;background:var(--md-sc);color:var(--md-on-surface);font-weight:500;font-size:11.5px}
+.meta-chip.task{background:var(--md-secondary-container);color:var(--md-on-secondary-container)}
+.lib-open{color:var(--md-primary);font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;background:none;border:none;cursor:pointer;padding:6px 8px;border-radius:8px}
+.lib-open:hover{background:var(--md-sc)}
+.settings-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px;border-radius:16px;background:var(--md-sc-lowest);border:1px solid var(--md-outline-variant)}
+.switch{width:52px;height:32px;border-radius:999px;border:2px solid var(--md-outline);background:var(--md-sc-highest);position:relative;cursor:pointer;flex-shrink:0}
+.switch::after{content:"";position:absolute;top:6px;left:6px;width:16px;height:16px;border-radius:50%;background:var(--md-outline);transition:all .15s}
+.switch[aria-checked="true"]{background:var(--md-primary);border-color:var(--md-primary)}
+.switch[aria-checked="true"]::after{left:24px;top:4px;width:24px;height:24px;background:var(--md-on-primary)}
+
+/* ==========================================================================
+   DIALOG + SNACKBAR
+   ========================================================================== */
+.scrim{position:fixed;inset:0;background:var(--md-scrim);display:none;align-items:center;justify-content:center;z-index:100;padding:20px}
+.scrim.open{display:flex}
+.m3-dialog{width:100%;max-width:440px;background:var(--md-sc-high);border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:16px;border:1px solid var(--md-outline-variant)}
+.dialog-title{font-size:20px;font-weight:600}
+.dialog-sub{font-size:13.5px;color:var(--md-on-surface-variant)}
+.dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+.m3-snackbar{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--md-inverse-surface);color:var(--md-inverse-on-surface);padding:12px 20px;border-radius:12px;font-size:13.5px;font-weight:500;display:flex;align-items:center;gap:10px;z-index:200;opacity:0;pointer-events:none;transition:transform .22s ease,opacity .22s ease;max-width:calc(100vw - 32px)}
+.m3-snackbar.show{transform:translateX(-50%) translateY(0);opacity:1}
+
+/* ==========================================================================
+   RESPONSIVE
+   ========================================================================== */
+@media (max-width:1120px){
+  .history-sheet{position:absolute;right:0;top:0;bottom:0;z-index:30;box-shadow:-4px 0 24px rgba(0,0,0,.18)}
+}
+@media (max-width:900px){
+  .m3-icon-btn.menu-btn{display:inline-flex}
+  .brand-divider,.brand-mark span:last-child{display:none}
+  .top-app-bar{padding:0 8px 0 4px}
+  /* Rail becomes a modal navigation drawer */
+  .nav-rail{position:fixed;left:0;top:0;bottom:0;width:288px;align-items:stretch;padding:16px 12px;transform:translateX(-100%);visibility:hidden;transition:transform .22s ease,visibility 0s .22s;box-shadow:4px 0 24px rgba(0,0,0,.2)}
+  .nav-rail.open{transform:none;visibility:visible;transition:transform .22s ease}
+  .nav-scrim.open{display:block}
+  .fab-wrap{align-items:flex-start;padding-left:4px}
+  .m3-fab{padding:0 20px;width:auto}
+  .fab-label{display:inline}
+  .fab-cap{display:none}
+  .nav-items li{justify-content:stretch}
+  .nav-item{flex-direction:row;gap:12px;height:56px;padding:0 16px;border-radius:999px;font-size:14px}
+  .nav-item:hover{background:var(--md-sc-highest)}
+  .nav-item[aria-current="page"]{background:var(--md-secondary-container)}
+  .nav-pill{width:auto;height:auto;background:none!important}
+  .nav-label{font-size:14px}
+  .nav-count{position:static;margin-left:auto}
+  .nav-bottom{align-items:flex-start;padding-left:8px}
+  .mobile-tabs.show{display:flex}
+  .studio-pane,.artifact-pane{width:100%;max-width:none;min-width:0;border-right:none}
+  .workspace[data-mobile-tab="studio"] .artifact-pane{display:none}
+  .workspace[data-mobile-tab="artifact"] .studio-pane{display:none}
+  .config-grid{grid-template-columns:1fr}
+  .status-chip{display:none}
+  .btn-label{display:none}
+  .page-view{padding:16px}
+  .lib-table th:nth-child(4),.lib-table td:nth-child(4){display:none}
+  .lib-table{min-width:560px}
+  .lib-open span:first-child{display:none}
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#views">Skip to content</a>
+<div class="app-shell">
+
+  <!-- ===== NAVIGATION RAIL (modal drawer below 900px) ===== -->
+  <nav class="nav-rail" id="navRail" aria-label="Primary">
+    <div class="fab-wrap">
+      <button class="m3-fab" id="newBtn" type="button" aria-label="New prompt" title="New prompt">
+        <span class="ms" aria-hidden="true">add</span><span class="fab-label">New prompt</span>
+      </button>
+      <span class="fab-cap" aria-hidden="true">New prompt</span>
+    </div>
+    <ul class="nav-items">
+      <li><button class="nav-item" type="button" data-nav="workbench"><span class="nav-pill"><span class="ms" aria-hidden="true">auto_fix_high</span></span><span class="nav-label">Workbench</span></button></li>
+      <li><button class="nav-item" type="button" data-nav="library"><span class="nav-pill"><span class="ms" aria-hidden="true">folder_copy</span><span class="nav-count" id="navCount" aria-label="prompts">0</span></span><span class="nav-label">Library</span></button></li>
+      <li><button class="nav-item" type="button" data-nav="settings"><span class="nav-pill"><span class="ms" aria-hidden="true">tune</span></span><span class="nav-label">Settings</span></button></li>
+    </ul>
+    <div class="nav-bottom">
+      <button class="m3-icon-btn" id="themeBtn" type="button" aria-label="Switch to dark theme" title="Toggle light / dark theme"><span class="ms" id="themeIcon" aria-hidden="true">dark_mode</span></button>
+    </div>
+  </nav>
+  <div class="nav-scrim" id="navScrim"></div>
+
+  <div class="main-column">
+    <!-- ===== TOP APP BAR ===== -->
+    <header class="top-app-bar">
+      <div class="app-bar-left">
+        <button class="m3-icon-btn menu-btn" id="menuBtn" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="navRail"><span class="ms" aria-hidden="true">menu</span></button>
+        <div class="brand-mark"><span class="ms fill" aria-hidden="true">local_fire_department</span><span>Prompt Forge</span></div>
+        <div class="brand-divider" aria-hidden="true"></div>
+        <input type="text" id="titleInput" class="prompt-title-input" aria-label="Prompt title" maxlength="80" />
+        <h1 class="view-title" id="viewTitle" hidden></h1>
+        <div class="status-chip" id="statusChip" role="status"><span class="status-dot"></span><span id="statusText"></span></div>
+      </div>
+      <div class="app-bar-right" id="barActions">
+        <button class="m3-icon-btn" id="historyBtn" type="button" aria-label="Version history" aria-pressed="true" aria-controls="historySheet" title="Version history">
+          <span class="ms" aria-hidden="true">history</span><span class="icon-badge" id="historyBadge">0</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="mobile-tabs" id="mobileTabs" role="group" aria-label="Workbench panes">
+      <button class="mobile-tab" type="button" data-tab="studio" aria-pressed="true"><span class="ms" aria-hidden="true">tune</span> Studio</button>
+      <button class="mobile-tab" type="button" data-tab="artifact" aria-pressed="false"><span class="ms" aria-hidden="true">article</span> Artifact</button>
+    </div>
+
+    <div class="views" id="views" tabindex="-1">
+
+      <!-- ===== WORKBENCH ===== -->
+      <main class="workspace" id="viewWorkbench" data-mobile-tab="studio" aria-label="Workbench">
+        <section class="studio-pane" aria-label="Input and context">
+          <div class="studio-scroll">
+            <div>
+              <div class="section-label">Configuration</div>
+              <div class="config-grid">
+                <div class="m3-field"><label class="m3-field-label" for="taskSel">Task type</label><select id="taskSel" class="m3-select"></select></div>
+                <div class="m3-field"><label class="m3-field-label" for="modelSel">Target model</label><select id="modelSel" class="m3-select"></select></div>
+              </div>
+            </div>
+            <div>
+              <div class="section-label" id="stratLabel">Refinement strategies</div>
+              <div class="chip-group" id="stratChips" role="group" aria-labelledby="stratLabel"></div>
+            </div>
+            <div>
+              <div class="section-label"><label for="draftInput" id="draftLabel">Draft prompt</label></div>
+              <textarea id="draftInput" class="m3-textarea" maxlength="10000" aria-describedby="draftHelp" placeholder="Describe what you want the prompt to do, or paste a rough draft..."></textarea>
+              <div class="help-text" id="draftHelp"><span id="draftHint">Rough is fine. Refine turns it into a structured prompt.</span><span class="mono" id="draftCount">0 / 10,000</span></div>
+              <div class="quick-actions" id="quickRow" role="group" aria-label="Quick changes" hidden>
+                <button class="quick-chip" type="button" data-quick="Tighten the wording and remove redundancy without losing meaning."><span class="ms" style="font-size:15px" aria-hidden="true">compress</span> Tighten</button>
+                <button class="quick-chip" type="button" data-quick="Add strict negative constraints and edge-case guardrails."><span class="ms" style="font-size:15px" aria-hidden="true">gpp_maybe</span> Add constraints</button>
+                <button class="quick-chip" type="button" data-quick="Add two concise input/output examples."><span class="ms" style="font-size:15px" aria-hidden="true">format_list_numbered</span> Add examples</button>
+              </div>
+              <details class="orig" id="origDraft" hidden>
+                <summary>Original draft</summary>
+                <div class="orig-body"><div class="orig-text" id="origText"></div>
+                  <div><button class="m3-btn m3-btn-text m3-btn-sm" type="button" id="startOver"><span class="ms" style="font-size:15px" aria-hidden="true">restart_alt</span> Start over from original draft</button></div></div>
+              </details>
+            </div>
+            <div>
+              <div class="section-label"><span id="filesLabel">Context files</span></div>
+              <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-describedby="dropSub" aria-label="Attach context files: drop files here or press Enter to browse">
+                <span class="ms" style="color:var(--md-primary)" aria-hidden="true">upload_file</span>
+                <div class="dropzone-title">Drop files here or click to browse</div>
+                <div class="dropzone-sub" id="dropSub">.md .txt .json .yaml .py .ts .sql .pdf · up to 10 files, 1 MB each</div>
+                <input type="file" id="fileInput" multiple hidden tabindex="-1" />
+              </div>
+              <ul class="file-chips" id="fileChips" aria-labelledby="filesLabel"></ul>
+            </div>
+          </div>
+          <div class="studio-footer">
+            <button class="m3-btn m3-btn-filled forge-btn" id="refineBtn" type="button">
+              <span class="forge-btn-left"><span class="ms" aria-hidden="true">auto_awesome</span><span id="refineLabel">Refine</span></span>
+              <span class="kbd-hint" aria-hidden="true">Ctrl/⌘ + Enter</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="artifact-pane" aria-label="Prompt artifact">
+          <div class="artifact-card" id="artifactCard">
+            <div class="progress" id="progress" hidden role="progressbar" aria-label="Refining"></div>
+            <div class="artifact-toolbar">
+              <div class="m3-segmented" role="group" aria-label="Artifact view mode">
+                <button class="seg-btn" type="button" data-mode="edit"><span class="ms" style="font-size:16px" aria-hidden="true">edit</span> Edit</button>
+                <button class="seg-btn" type="button" data-mode="preview"><span class="ms" style="font-size:16px" aria-hidden="true">visibility</span> Preview</button>
+                <button class="seg-btn" type="button" data-mode="diff"><span class="ms" style="font-size:16px" aria-hidden="true">difference</span> Diff</button>
+              </div>
+              <div class="artifact-metrics mono" aria-live="off">
+                <span id="metrics">0 chars · ~0 tokens</span>
+                <span class="model-badge" id="modelBadge"></span>
+              </div>
+            </div>
+            <div class="view-banner" id="viewBanner" hidden>
+              <span class="ms" aria-hidden="true">lock</span>
+              <span class="grow" id="bannerText"></span>
+              <button class="m3-btn m3-btn-tonal m3-btn-sm" type="button" id="bannerRestore"><span class="ms" style="font-size:15px" aria-hidden="true">restore</span> Restore as new version</button>
+              <button class="m3-btn m3-btn-text m3-btn-sm" type="button" id="bannerDiff">Diff with current</button>
+              <button class="m3-btn m3-btn-text m3-btn-sm" type="button" id="bannerBack">Back to current</button>
+            </div>
+            <div class="artifact-body">
+              <textarea id="editor" class="artifact-editor" spellcheck="false" aria-label="Prompt artifact (live editable)" placeholder="Your refined prompt appears here. Add a draft and press Refine, or type directly."></textarea>
+              <div id="preview" class="artifact-preview" hidden></div>
+              <div id="diffWrap" class="diff-wrap" hidden>
+                <div class="diff-header">
+                  <div class="diff-controls"><label for="diffBase">Compare</label><select id="diffBase" class="m3-select"></select><span>→ <strong>Current</strong></span></div>
+                  <div class="diff-stats mono" id="diffStats"></div>
+                </div>
+                <div class="diff-text" id="diffText" tabindex="0" aria-label="Inline word diff"></div>
+              </div>
+            </div>
+            <div class="artifact-footer">
+              <div class="footer-row">
+                <span class="help-text" style="margin:0" id="footHint"></span>
+                <div class="footer-right">
+                  <button class="m3-btn m3-btn-text m3-btn-sm" id="copyBtn" type="button"><span class="ms" style="font-size:16px" aria-hidden="true">content_copy</span> <span class="btn-label">Copy</span></button>
+                  <div class="menu-wrapper">
+                    <button class="m3-btn m3-btn-text m3-btn-sm" id="dlBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="dlMenu"><span class="ms" style="font-size:16px" aria-hidden="true">download</span> <span class="btn-label">Download</span></button>
+                    <div class="m3-menu" id="dlMenu" role="menu" aria-label="Download format">
+                      <button class="m3-menu-item" role="menuitem" type="button" data-export="md"><span class="ms" aria-hidden="true">markdown</span> Markdown (.md)</button>
+                      <button class="m3-menu-item" role="menuitem" type="button" data-export="txt"><span class="ms" aria-hidden="true">description</span> Plain text (.txt)</button>
+                      <button class="m3-menu-item" role="menuitem" type="button" data-export="json"><span class="ms" aria-hidden="true">data_object</span> JSON (.json)</button>
+                    </div>
+                  </div>
+                  <button class="m3-btn m3-btn-outlined m3-btn-sm" id="saveBtn" type="button"><span class="ms" style="font-size:16px" aria-hidden="true">bookmark_add</span> Save version</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="history-sheet" id="historySheet" aria-label="Version history">
+          <div class="sheet-header">
+            <div class="sheet-title"><span class="ms" aria-hidden="true">history</span> Version history</div>
+            <button class="m3-icon-btn" id="closeHistory" type="button" aria-label="Close version history"><span class="ms" aria-hidden="true">close</span></button>
+          </div>
+          <ol class="timeline-list" id="timeline"></ol>
+        </aside>
+      </main>
+
+      <!-- ===== LIBRARY ===== -->
+      <section class="page-view" id="viewLibrary" aria-label="Library" hidden>
+        <div class="page-inner">
+          <div class="page-head">
+            <div><h2 style="font-size:22px;font-weight:700">Library</h2><p class="page-sub">Previous prompts. Select one to open it in the Workbench.</p></div>
+            <button class="m3-btn m3-btn-filled" type="button" data-action="new"><span class="ms" aria-hidden="true">add</span> New prompt</button>
+          </div>
+          <div class="lib-toolbar">
+            <div class="search-field"><span class="ms" aria-hidden="true">search</span><input type="search" id="libSearch" aria-label="Search prompts" placeholder="Search by title, task, model or content" autocomplete="off" /></div>
+            <div class="m3-field" style="flex-direction:row;align-items:center"><label class="m3-field-label" for="libTask">Task</label><select id="libTask" class="m3-select" style="width:auto;height:36px"></select></div>
+          </div>
+          <p class="page-sub" id="libCount" role="status"></p>
+          <div class="lib-table-wrap" tabindex="0" role="region" aria-label="Prompt library table">
+            <table class="lib-table">
+              <caption>Saved prompts, most recently updated first</caption>
+              <thead><tr><th scope="col">Prompt</th><th scope="col">Task</th><th scope="col">Model</th><th scope="col">Versions</th><th scope="col">Updated</th><th scope="col"><span class="sr-only-lib">Actions</span></th></tr></thead>
+              <tbody id="libList"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== SETTINGS (placeholder) ===== -->
+      <section class="page-view" id="viewSettings" aria-label="Settings" hidden>
+        <div class="page-inner">
+          <div><h2 style="font-size:22px;font-weight:700">Settings</h2><p class="page-sub">Placeholder. Only the theme is wired up in this mockup.</p></div>
+          <div class="settings-row"><div><strong id="darkLbl">Dark theme</strong><p class="page-sub">Same M3 tonal palette, dark scheme.</p></div><button class="switch" id="darkSwitch" type="button" role="switch" aria-checked="false" aria-labelledby="darkLbl"></button></div>
+          <div class="settings-row"><div><strong>Token estimate</strong><p class="page-sub">Approximate: characters / 4. The real count depends on the target model's tokenizer.</p></div><span class="meta-chip mono">chars / 4</span></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- Save version dialog -->
+<div class="scrim" id="saveScrim">
+  <div class="m3-dialog" role="dialog" aria-modal="true" aria-labelledby="saveTitle">
+    <div class="dialog-title" id="saveTitle">Save version</div>
+    <div class="dialog-sub">Record the current artifact as a new version, with a short note so it is easy to find later.</div>
+    <div class="m3-field"><label class="m3-field-label" for="saveNote">Note (optional)</label><input type="text" id="saveNote" class="m3-input" maxlength="120" placeholder="e.g. Ready for production" /></div>
+    <div class="dialog-actions"><button class="m3-btn m3-btn-text" type="button" id="saveCancel">Cancel</button><button class="m3-btn m3-btn-filled" type="button" id="saveConfirm">Save version</button></div>
+  </div>
+</div>
+
+<div class="m3-snackbar" id="snack" role="status" aria-live="polite"><span class="ms" aria-hidden="true">check_circle</span><span id="snackText"></span></div>
+
+<script>
+/* ==========================================================================
+   CONSTANTS
+   ========================================================================== */
+const MAX_DRAFT = 10000, MAX_FILES = 10, MAX_FILE_BYTES = 1024 * 1024;
+const TASKS = ["Code Review","Code Generation","Data Extraction","System Prompt","Agentic Workflow","Summarization","Technical Writing","Classification"];
+const MODELS = ["Gemini 3.5 Flash","Gemini 2.5 Pro","Gemini 2.5 Flash","Claude 3.7 Sonnet","GPT-4o","Llama 3.3 70B"];
+const STRATS = ["Chain-of-Thought","Few-Shot","Strict JSON","Concise","XML Tags"];
+const SOURCES = {
+  refined:   { label: "Refined",     icon: "auto_awesome", cls: "ai" },
+  rerefined: { label: "Re-refined",  icon: "autorenew",    cls: "ai" },
+  manual:    { label: "Manual edit", icon: "edit",         cls: "" },
+  restored:  { label: "Restored",    icon: "restore",      cls: "snap" }
+};
+const F = "```";
+
+/* ==========================================================================
+   HELPERS
+   ========================================================================== */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const tokensOf = t => Math.ceil(t.length / 4);
+const fmtSize = b => b < 1024 ? b + " B" : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + " KB" : (b / 1048576).toFixed(1) + " MB";
+const fileType = n => { const m = /\.([a-z0-9]+)$/i.exec(n); return m ? m[1].toUpperCase() : "FILE"; };
+function ago(ts) {
+  const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  if (s < 45) return "Just now";
+  const m = Math.round(s / 60); if (m < 60) return m + " min ago";
+  const h = Math.round(m / 60); if (h < 24) return h + " h ago";
+  const d = Math.round(h / 24); return d + (d === 1 ? " day ago" : " days ago");
+}
+const MIN = 60000, HR = 3600000, DAY = 86400000;
+let uid = 0; const nid = p => p + "_" + (++uid);
+
+let snackTimer;
+function snack(msg) {
+  $("#snackText").textContent = msg; $("#snack").classList.add("show");
+  clearTimeout(snackTimer); snackTimer = setTimeout(() => $("#snack").classList.remove("show"), 3000);
+}
+
+/* Inline word diff (LCS on word/whitespace tokens, common prefix/suffix trimmed) */
+function wordDiff(a, b) {
+  const ta = a.split(/(\s+)/).filter(x => x !== ""), tb = b.split(/(\s+)/).filter(x => x !== "");
+  let s = 0; while (s < ta.length && s < tb.length && ta[s] === tb[s]) s++;
+  let ea = ta.length, eb = tb.length; while (ea > s && eb > s && ta[ea - 1] === tb[eb - 1]) { ea--; eb--; }
+  const A = ta.slice(s, ea), B = tb.slice(s, eb), out = [];
+  ta.slice(0, s).forEach(t => out.push(["=", t]));
+  const m = A.length, n = B.length;
+  if (m * n > 4e6) { A.forEach(t => out.push(["-", t])); B.forEach(t => out.push(["+", t])); }
+  else {
+    const w = n + 1, dp = new Uint32Array((m + 1) * w);
+    for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--)
+      dp[i * w + j] = A[i] === B[j] ? dp[(i + 1) * w + j + 1] + 1 : Math.max(dp[(i + 1) * w + j], dp[i * w + j + 1]);
+    let i = 0, j = 0;
+    while (i < m && j < n) {
+      if (A[i] === B[j]) { out.push(["=", A[i]]); i++; j++; }
+      else if (dp[(i + 1) * w + j] >= dp[i * w + j + 1]) out.push(["-", A[i++]]); else out.push(["+", B[j++]]);
+    }
+    while (i < m) out.push(["-", A[i++]]); while (j < n) out.push(["+", B[j++]]);
+  }
+  tb.slice(eb).forEach(t => out.push(["=", t]));
+  const merged = [];
+  out.forEach(([k, t]) => { const l = merged[merged.length - 1]; if (l && l[0] === k) l[1] += t; else merged.push([k, t]); });
+  return merged;
+}
+const countWords = t => (t.match(/\S+/g) || []).length;
+function diffCounts(a, b) {
+  let add = 0, del = 0;
+  wordDiff(a, b).forEach(([k, t]) => { if (k === "+") add += countWords(t); else if (k === "-") del += countWords(t); });
+  return { add, del };
+}
+
+/* ==========================================================================
+   SEED DATA (per-prompt state, in memory only)
+   ========================================================================== */
+const prompts = [];
+function mk(o) {
+  const now = Date.now();
+  const p = {
+    id: nid("p"), title: o.title, task: o.task, model: o.model, strategies: o.strategies || [],
+    draft: o.draft || "", instruction: "", files: (o.files || []).map(f => ({ id: nid("f"), name: f[0], size: f[1], type: fileType(f[0]) })),
+    versions: [], content: "", viewing: null, diffBase: null, mode: "edit", streaming: false, updated: now - (o.age || 0)
+  };
+  (o.versions || []).forEach((v, i) => p.versions.push({ n: i + 1, source: v[0], summary: v[1], at: now - v[2], task: o.task, model: o.model, content: v[3] }));
+  const last = p.versions[p.versions.length - 1];
+  p.content = last ? last.content : "";
+  if (last) p.updated = last.at;
+  prompts.push(p); return p;
+}
+
+function seed() {
+  const secV1 = `# Role
+You are an application security engineer reviewing a pull request.
+
+# Context
+Use {{api-schema.yaml}} and {{security-rules.md}} as the source of truth.
+
+# Task
+Review the diff for security issues: injection, broken auth and exposed secrets. Ignore test fixtures.
+
+# Output Format
+List each finding with severity, file, line and a suggested fix.`;
+  const secV2 = secV1.replace("an application security engineer", "a principal application security engineer").replace("injection, broken auth and exposed secrets. Ignore test fixtures.", "SQLi, XSS, SSRF, IDOR, hardcoded secrets and auth bypass. Ignore anything under /tests/fixtures/.") + `
+
+# Severity Rubric
+- CRITICAL: remotely exploitable, high impact.
+- HIGH: privilege escalation or data leak.
+- MEDIUM: defense-in-depth weakness.`;
+  const secV3 = `# Role
+You are a principal application security engineer auditing a pull request diff for ${"Gemini 2.5 Pro"}.
+
+# Context
+- API contract: {{api-schema.yaml}}
+- Org policy: {{security-rules.md}}
+
+# Task
+Inspect the diff for exploitable issues (SQLi, XSS, SSRF, IDOR, secret leaks, auth bypass). Ignore /tests/fixtures/.
+
+# Constraints
+- Be concise and cite exact line numbers.
+- Do not invent vulnerabilities if the diff is clean.
+- Return strictly valid JSON, with no prose around it.
+
+# Output Schema
+${F}json
+{
+  "risk_level": "NONE | LOW | MEDIUM | HIGH | CRITICAL",
+  "findings": [
+    { "severity": "MEDIUM | HIGH | CRITICAL", "file": "string", "line": 0, "issue": "string", "fix": "string" }
+  ]
+}
+${F}`;
+  mk({ title: "PR security review", task: "Code Review", model: "Gemini 2.5 Pro", strategies: ["Strict JSON", "Concise"],
+    draft: "Review pull request diffs for security problems. Use our API schema and security rules. Return findings as JSON with severity, file, line and fix. Ignore test fixtures.",
+    files: [["api-schema.yaml", 4300], ["security-rules.md", 2150]],
+    versions: [["refined", "Refined for Gemini 2.5 Pro (Code Review)", 3 * HR, secV1], ["manual", "Added severity rubric, widened vulnerability list (+31 / -9 words)", 2 * HR, secV2], ["rerefined", "Enforce strict JSON output and concise phrasing", 25 * MIN, secV3]] });
+
+  const triV1 = `<role>
+You are a support triage agent for a B2B SaaS product.
+</role>
+
+<task>
+Read each incoming ticket and assign a category, priority and owning team.
+</task>
+
+<constraints>
+- Use only the categories listed in {{triage-policy.md}}.
+- If the ticket is unclear, ask one clarifying question instead of guessing.
+</constraints>`;
+  const triV2 = triV1.replace("</constraints>", "- Think step by step inside <reasoning> tags before the final answer.\n- Flag possible outages as P1 immediately.\n</constraints>\n\n<output_format>\nJSON: {\"category\", \"priority\", \"team\", \"reply_draft\"}\n</output_format>");
+  const triV3 = triV2.replace("support triage agent", "senior support triage agent").replace("Flag possible outages as P1 immediately.", "Flag possible outages as P1 and page on-call.");
+  mk({ title: "Support ticket triage agent", task: "System Prompt", model: "Claude 3.7 Sonnet", strategies: ["XML Tags", "Chain-of-Thought"],
+    draft: "You triage support tickets for our SaaS. Pick category, priority (P1-P4) and team. Draft a short reply. Escalate outages.",
+    files: [["triage-policy.md", 3100], ["sample-tickets.json", 18400]],
+    versions: [["refined", "Refined for Claude 3.7 Sonnet (System Prompt)", 2 * DAY, triV1], ["rerefined", "Add reasoning step and output format", 2 * DAY - HR, triV2], ["manual", "Escalation wording tweak (+4 / -3 words)", 26 * HR, triV3], ["restored", "Restored from v2", 5 * HR, triV2]] });
+
+  const relV1 = `# Role
+You are a technical writer producing customer-facing release notes.
+
+# Input
+Raw changelog: {{CHANGELOG.md}}
+
+# Task
+Group changes into New, Improved and Fixed. Write one plain-language sentence per item. Skip internal refactors.
+
+# Constraints
+- Keep it under 200 words.
+- No jargon, no ticket IDs.`;
+  const relV2 = relV1.replace("Keep it under 200 words.", "Keep it under 150 words.") + "\n- Lead with the single most important change.";
+  mk({ title: "Release notes writer", task: "Technical Writing", model: "Gemini 2.5 Flash", strategies: ["Concise"],
+    draft: "Turn our changelog into friendly release notes for customers. Short. Group by new, improved, fixed.",
+    files: [["CHANGELOG.md", 7600]],
+    versions: [["refined", "Refined for Gemini 2.5 Flash (Technical Writing)", 3 * DAY, relV1], ["manual", "Tightened length limit, lead with top change (+9 / -3 words)", 3 * DAY - 2 * HR, relV2]] });
+
+  const invV1 = `# Role
+You extract structured data from invoices.
+
+# Task
+From {{invoice-sample.pdf}}, extract vendor, invoice number, date, currency, line items and total.
+
+# Constraints
+- Return strictly valid JSON only.
+- Use null for any missing field; never guess amounts.
+
+# Output Schema
+${F}json
+{ "vendor": "string", "invoice_number": "string", "date": "YYYY-MM-DD", "currency": "string", "line_items": [], "total": 0 }
+${F}`;
+  const invV2 = invV1 + `
+
+# Example
+Input: "ACME Ltd, INV-204, 2025-03-02, 2 x Widget @ 10.00 USD"
+Output: { "vendor": "ACME Ltd", "invoice_number": "INV-204", "date": "2025-03-02", "currency": "USD", "line_items": [{"desc":"Widget","qty":2,"unit":10}], "total": 20 }`;
+  const invV3 = invV2.replace("never guess amounts", "never guess or round amounts; copy them exactly");
+  mk({ title: "Invoice field extractor", task: "Data Extraction", model: "GPT-4o", strategies: ["Strict JSON", "Few-Shot"],
+    draft: "Pull vendor, invoice number, date, currency, line items and total out of invoices as JSON.",
+    files: [["invoice-sample.pdf", 212000]],
+    versions: [["refined", "Refined for GPT-4o (Data Extraction)", 6 * DAY, invV1], ["rerefined", "Add one worked example", 6 * DAY - HR, invV2], ["manual", "Do not round amounts (+4 / -1 words)", 5 * DAY, invV3]] });
+
+  mk({ title: "Meeting summarizer", task: "Summarization", model: "Llama 3.3 70B", strategies: ["Concise"],
+    draft: "Summarize meeting transcripts into decisions, action items with owners, and open questions.",
+    files: [["transcript-2025-03.txt", 52000]],
+    versions: [["refined", "Refined for Llama 3.3 70B (Summarization)", 9 * DAY, `# Role
+You are an executive assistant summarizing a meeting.
+
+# Input
+Transcript: {{transcript-2025-03.txt}}
+
+# Output Format
+1. Decisions (bullets)
+2. Action items (owner, due date)
+3. Open questions
+
+# Constraints
+- Be concise; max 250 words.
+- Attribute action items only to people named in the transcript.`]] });
+
+  mk({ title: "Onboarding email sequence", task: "Technical Writing", model: "Gemini 3.5 Flash", strategies: ["Concise"],
+    draft: "Write a 3-email onboarding sequence for new developers signing up to our API. Friendly tone. Day 0 welcome, day 2 first call, day 7 tips.",
+    files: [], versions: [], age: 40 * MIN });
+}
+
+/* ==========================================================================
+   STATE
+   ========================================================================== */
+const ui = { view: "workbench", activeId: null, historyOpen: window.innerWidth > 1120, mobileTab: "studio", libQuery: "", libTask: "All" };
+const el = {
+  nav: $("#navRail"), navScrim: $("#navScrim"), menuBtn: $("#menuBtn"), title: $("#titleInput"), viewTitle: $("#viewTitle"),
+  chip: $("#statusChip"), statusText: $("#statusText"), barActions: $("#barActions"), historyBtn: $("#historyBtn"), historyBadge: $("#historyBadge"),
+  mobileTabs: $("#mobileTabs"), ws: $("#viewWorkbench"), task: $("#taskSel"), model: $("#modelSel"), strat: $("#stratChips"),
+  draft: $("#draftInput"), draftCount: $("#draftCount"), draftHint: $("#draftHint"), drop: $("#dropzone"), fileInput: $("#fileInput"), files: $("#fileChips"),
+  refine: $("#refineBtn"), refineLabel: $("#refineLabel"), progress: $("#progress"), editor: $("#editor"), preview: $("#preview"), diffWrap: $("#diffWrap"),
+  diffBase: $("#diffBase"), diffStats: $("#diffStats"), diffText: $("#diffText"), metrics: $("#metrics"), modelBadge: $("#modelBadge"),
+  banner: $("#viewBanner"), bannerText: $("#bannerText"), quickRow: $("#quickRow"), orig: $("#origDraft"), origText: $("#origText"), startOver: $("#startOver"), draftLabel: $("#draftLabel"),
+  copy: $("#copyBtn"), dl: $("#dlBtn"), dlMenu: $("#dlMenu"), save: $("#saveBtn"), footHint: $("#footHint"),
+  sheet: $("#historySheet"), timeline: $("#timeline"), navCount: $("#navCount"), libList: $("#libList"), libCount: $("#libCount"),
+  libSearch: $("#libSearch"), libTask: $("#libTask"), saveScrim: $("#saveScrim"), saveNote: $("#saveNote")
+};
+const active = () => prompts.find(p => p.id === ui.activeId);
+const latest = p => p.versions[p.versions.length - 1];
+const isDirty = p => !p.streaming && (p.versions.length ? p.content !== latest(p).content : p.content.trim() !== "");
+const shown = p => p.viewing ? (p.versions.find(v => v.n === p.viewing) || latest(p)).content : p.content;
+
+function addVersion(p, source, summary, content) {
+  const v = { n: p.versions.length + 1, source, summary, at: Date.now(), task: p.task, model: p.model, content };
+  p.versions.push(v); p.updated = v.at; return v;
+}
+/* Flush pending artifact edits as a Manual edit version */
+function flush(p, note) {
+  if (!isDirty(p)) return false;
+  const prev = p.versions.length ? latest(p).content : "";
+  const { add, del } = diffCounts(prev, p.content);
+  addVersion(p, "manual", note || (p.versions.length ? `Edited by hand (+${add} / -${del} words)` : "Written by hand"), p.content);
+  return true;
+}
+
+/* ==========================================================================
+   MOCK REFINE (no network)
+   ========================================================================== */
+function genFromDraft(p) {
+  const xml = p.model.includes("Claude") || p.strategies.includes("XML Tags");
+  const sec = (tag, title, body) => xml ? `<${tag}>\n${body}\n</${tag}>` : `# ${title}\n${body}`;
+  const refs = p.files.length ? p.files.map(f => `{{${f.name}}}`).join(", ") : "{{input}}";
+  const draft = p.draft.trim().replace(/\s+\n/g, "\n"), clipped = draft.length > 1500 ? draft.slice(0, 1500).trimEnd() + " [...]" : draft;
+  const cons = [];
+  if (p.strategies.includes("Concise")) cons.push("- Be direct and concise; no filler.");
+  if (p.strategies.includes("Chain-of-Thought")) cons.push("- Reason step by step before the final answer.");
+  if (p.strategies.includes("Strict JSON")) cons.push("- Return strictly valid JSON with no text around it.");
+  cons.push("- Use only the provided context; say so when something is unknown.");
+  const parts = [
+    sec("role", "Role", `You are an expert in ${p.task.toLowerCase()}, writing for ${p.model}.`),
+    sec("context", "Context", p.files.length ? `Treat these attached files as the source of truth: ${refs}.` : `The user's input is provided as ${refs}.`),
+    sec("task", "Task", clipped),
+    sec("constraints", "Constraints", cons.join("\n"))
+  ];
+  if (p.strategies.includes("Few-Shot")) parts.push(sec("examples", "Examples", `Input: "<sample ${p.task.toLowerCase()} request>"\nOutput: ${p.strategies.includes("Strict JSON") ? '{ "status": "ok", "result": [] }' : "<ideal response>"}`));
+  if (p.strategies.includes("Strict JSON")) parts.push(sec("output_format", "Output Schema", `${F}json\n{ "result": [], "confidence": "HIGH | MEDIUM | LOW" }\n${F}`));
+  return parts.join("\n\n");
+}
+function genFromBase(base, instr, p) {
+  let t = base.replace(/(writing for|optimized for|for) (Gemini [\w. ]+?|Claude [\w. ]+?|GPT-4o|Llama [\w. ]+?)(?=[.\n])/, `$1 ${p.model}`);
+  const bullet = "- " + (instr || "Check edge cases and ambiguous inputs before answering.").replace(/\.$/, "") + ".";
+  const re = /(# Constraints\n(?:- .*\n?)+|<constraints>\n[\s\S]*?(?=\n<\/constraints>))/;
+  if (re.test(t)) t = t.replace(re, m => m.replace(/\n$/, "") + "\n" + bullet);
+  else t = t.replace(/\s+$/, "") + "\n\n# Constraints\n" + bullet;
+  return t;
+}
+function startRefine(p, { fromDraft, instruction }) {
+  if (p.streaming) return;
+  if (fromDraft && !p.draft.trim()) { snack("Write a draft first"); if (p.id === ui.activeId) el.draft.focus(); return; }
+  if (!fromDraft && !p.content.trim()) { snack("Nothing to re-refine yet. Refine a draft first."); return; }
+  flush(p);
+  p.viewing = null; p.mode = "edit";
+  const source = !fromDraft || p.versions.length ? "rerefined" : "refined";
+  const target = fromDraft ? genFromDraft(p) : genFromBase(p.content, (instruction || '').replace(/\s+/g, ' ').trim(), p);
+  const oneLine = (instruction || "").replace(/\s+/g, " ").trim();
+  const summary = fromDraft ? (p.versions.length ? "Re-refined from original draft" : `Refined for ${p.model} (${p.task})`) : "Instruction: " + (oneLine.length > 110 ? oneLine.slice(0, 110) + "…" : oneLine);
+  p.streaming = true;
+  if (p.id === ui.activeId) { ui.mobileTab = "artifact"; }
+  p.content = ""; renderAll();
+  let pos = 0; const step = Math.max(12, Math.ceil(target.length / 40));
+  const timer = setInterval(() => {
+    pos += step; p.content = target.slice(0, pos);
+    if (p.id === ui.activeId) { el.editor.value = p.content; el.editor.scrollTop = el.editor.scrollHeight; renderMetrics(p); }
+    if (pos >= target.length) {
+      clearInterval(timer); p.streaming = false; p.content = target;
+      const v = addVersion(p, source, summary, target);
+      if (!fromDraft) { p.instruction = ""; if (p.id === ui.activeId) el.draft.value = ""; }
+      p.diffBase = v.n > 1 ? v.n - 1 : null;
+      renderAll(); renderLibrary(); snack(`Created v${v.n} (${SOURCES[source].label})`);
+    }
+  }, 28);
+}
+
+/* ==========================================================================
+   RENDER
+   ========================================================================== */
+function renderAll() {
+  renderNav(); renderTop();
+  if (ui.view === "workbench") { const p = active(); renderStudio(p); renderArtifact(p); renderHistory(p); }
+  $("#viewWorkbench").hidden = ui.view !== "workbench";
+  ["library", "settings"].forEach(v => $("#view" + v[0].toUpperCase() + v.slice(1)).hidden = ui.view !== v);
+  syncMobileTab();
+}
+function renderNav() {
+  $$(".nav-item").forEach(b => { if (b.dataset.nav === ui.view) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+  el.navCount.textContent = prompts.length;
+  el.navCount.setAttribute("aria-label", prompts.length + " prompts");
+}
+function renderTop() {
+  const wb = ui.view === "workbench";
+  el.title.hidden = !wb; el.viewTitle.hidden = wb; el.chip.hidden = !wb; el.barActions.hidden = !wb;
+  el.mobileTabs.classList.toggle("show", wb);
+  if (!wb) el.viewTitle.textContent = ui.view[0].toUpperCase() + ui.view.slice(1);
+  if (!wb) return;
+  const p = active();
+  if (document.activeElement !== el.title) el.title.value = p.title;
+  el.historyBadge.textContent = p.versions.length; el.historyBadge.hidden = !p.versions.length;
+  el.historyBtn.setAttribute("aria-pressed", ui.historyOpen);
+  renderStatus(p);
+}
+function renderStatus(p) {
+  let txt, cls = "";
+  if (p.streaming) txt = "Refining…";
+  else if (p.viewing) { txt = `Viewing v${p.viewing} (read-only)`; cls = "viewing"; }
+  else if (!p.versions.length) txt = p.content.trim() ? "Draft · unsaved edits" : "Draft · no versions yet";
+  else if (isDirty(p)) { txt = `v${latest(p).n} · Unsaved edits`; cls = "unsaved"; }
+  else txt = `v${latest(p).n} · Saved`;
+  el.statusText.textContent = txt; el.chip.className = "status-chip " + cls;
+}
+function renderStudio(p) {
+  const key = p.id + (p.versions.length ? ":i" : ":d");
+  if (ui.studioKey !== key) { ui.studioKey = key; el.draft.value = p.versions.length ? p.instruction : p.draft; }
+  const re = p.versions.length > 0;
+  el.draftLabel.textContent = re ? "Describe how to change the prompt" : "Draft prompt";
+  el.draft.placeholder = re ? "e.g. Add a severity rubric and keep it under 200 words…" : "Describe what you want the prompt to do, or paste a rough draft...";
+  el.draft.readOnly = p.streaming;
+  el.quickRow.hidden = !re; $$(".quick-chip").forEach(b => b.disabled = p.streaming);
+  el.orig.hidden = !re; el.origText.textContent = p.draft.trim() || "(no original draft)";
+  el.startOver.disabled = p.streaming || !p.draft.trim();
+  el.task.value = p.task; el.model.value = p.model;
+  el.strat.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", p.strategies.includes(b.dataset.s)));
+  renderDraftMeta(p);
+  el.files.innerHTML = p.files.map(f => `<li class="m3-input-chip"><span class="ms" style="font-size:18px;color:var(--md-primary)" aria-hidden="true">description</span><span class="file-name" title="${esc(f.name)}">${esc(f.name)}</span><span class="type-tag">${esc(f.type)}</span><span class="file-meta mono">${fmtSize(f.size)}</span><button class="chip-remove" type="button" data-rm="${f.id}" aria-label="Remove ${esc(f.name)}"><span class="ms" style="font-size:16px" aria-hidden="true">close</span></button></li>`).join("");
+  el.refineLabel.textContent = p.streaming ? "Refining…" : p.versions.length ? "Re-refine" : "Refine";
+  el.refine.disabled = p.streaming;
+  document.querySelector(".studio-pane").setAttribute("aria-busy", p.streaming);
+  [el.task, el.model].forEach(s => s.disabled = p.streaming);
+}
+function renderDraftMeta(p) {
+  const n = (p.versions.length ? p.instruction : p.draft).length;
+  el.draftCount.textContent = `${n.toLocaleString()} / ${MAX_DRAFT.toLocaleString()}`;
+  const over = n >= MAX_DRAFT;
+  el.draft.classList.toggle("over", over);
+  el.draftHint.textContent = over ? "Limit reached. The API accepts at most 10,000 characters." : p.versions.length ? "Re-refine applies this to the current prompt as a new version, then clears the box." : "Rough is fine. Refine turns it into a structured prompt.";
+  $("#draftHelp").classList.toggle("error", over);
+}
+function renderMetrics(p) {
+  const t = shown(p);
+  el.metrics.textContent = `${t.length.toLocaleString()} chars · ~${tokensOf(t).toLocaleString()} tokens`;
+}
+function renderArtifact(p) {
+  const text = shown(p), busy = p.streaming, viewing = !!p.viewing;
+  $$(".seg-btn").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === p.mode));
+  el.editor.hidden = p.mode !== "edit"; el.preview.hidden = p.mode !== "preview"; el.diffWrap.hidden = p.mode !== "diff";
+  if (el.editor.value !== text) el.editor.value = text;
+  el.editor.readOnly = viewing || busy;
+  el.progress.hidden = !busy; el.progress.removeAttribute("aria-valuenow");
+  el.banner.hidden = !viewing;
+  if (viewing) { const v = p.versions.find(x => x.n === p.viewing); el.bannerText.textContent = `Viewing v${v.n} · ${SOURCES[v.source].label} · ${ago(v.at)}. Read-only.`; }
+  el.modelBadge.textContent = p.model;
+  renderMetrics(p);
+  if (p.mode === "preview") renderPreview(text);
+  if (p.mode === "diff") renderDiff(p);
+  const dirty = isDirty(p);
+  el.save.disabled = busy || viewing || !dirty;
+  el.save.title = el.save.disabled ? "No unsaved changes to save" : "Save the current artifact as a new version";
+  el.copy.disabled = !text.trim(); el.dl.disabled = !text.trim();
+  el.footHint.textContent = viewing ? "Read-only. Restore creates a new version; nothing is overwritten." : dirty ? "Unsaved edits. They are saved as a Manual edit when you switch prompts or refine." : "";
+}
+function renderPreview(text) {
+  if (!text.trim()) { el.preview.innerHTML = `<div class="empty-state"><span class="ms" aria-hidden="true">article</span><strong>Nothing to preview</strong>Refine a draft or type in the editor.</div>`; return; }
+  const blocks = [];
+  let s = esc(text).replace(/```(\w*)\n([\s\S]*?)```/g, (_, l, c) => { blocks.push(`<pre><code>${c.trim()}</code></pre>`); return `\u0000${blocks.length - 1}\u0000`; });
+  s = s.replace(/\{\{([^}]+)\}\}/g, '<span class="var-pill">{{$1}}</span>')
+       .replace(/(&lt;\/?[a-zA-Z0-9_-]+&gt;)/g, '<span class="xml-pill">$1</span>')
+       .replace(/^### (.+)$/gm, "<h3>$1</h3>").replace(/^## (.+)$/gm, "<h2>$1</h2>").replace(/^# (.+)$/gm, "<h2>$1</h2>")
+       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>");
+  const out = []; let list = false;
+  s.split("\n").forEach(l => {
+    if (/^- /.test(l)) { if (!list) { out.push("<ul>"); list = true; } out.push(`<li>${l.slice(2)}</li>`); return; }
+    if (list) { out.push("</ul>"); list = false; }
+    if (!l.trim() || /^<h|^\u0000/.test(l)) out.push(l); else out.push(`<p>${l}</p>`);
+  });
+  if (list) out.push("</ul>");
+  el.preview.innerHTML = out.join("\n").replace(/\u0000(\d+)\u0000/g, (_, i) => blocks[i]);
+}
+function renderDiff(p) {
+  if (!p.versions.length) { el.diffBase.innerHTML = ""; el.diffStats.innerHTML = ""; el.diffText.innerHTML = `<div class="empty-state"><span class="ms" aria-hidden="true">difference</span><strong>No versions to compare</strong>Refine a draft to create the first version.</div>`; return; }
+  const base = p.viewing || p.diffBase || (latest(p).n > 1 ? latest(p).n - 1 : latest(p).n);
+  p.diffBase = base;
+  el.diffBase.innerHTML = p.versions.map(v => `<option value="${v.n}" ${v.n === base ? "selected" : ""}>v${v.n} · ${SOURCES[v.source].label}</option>`).join("");
+  const bv = p.versions.find(v => v.n === base);
+  const parts = wordDiff(bv.content, p.content);
+  let add = 0, del = 0;
+  el.diffText.innerHTML = parts.map(([k, t]) => {
+    if (k === "+") { add += countWords(t); return `<ins>${esc(t)}</ins>`; }
+    if (k === "-") { del += countWords(t); return `<del>${esc(t)}</del>`; }
+    return esc(t);
+  }).join("") || '<span class="diff-legend">Both are empty.</span>';
+  el.diffStats.innerHTML = add || del ? `<span class="stat-add">+${add} words</span><span class="stat-del">-${del} words</span>` : `<span class="diff-legend">No differences</span>`;
+}
+function renderHistory(p) {
+  el.sheet.hidden = !ui.historyOpen;
+  const cards = [];
+  if (isDirty(p)) cards.push(`<li class="version-card working"><div class="ver-top"><div class="ver-badge-group"><span class="origin-pill"><span class="ms" aria-hidden="true">edit_note</span>Working copy</span></div><span class="ver-time">Now</span></div><div class="ver-summary">Unsaved edits to the artifact.</div><div class="ver-actions"><button class="m3-btn m3-btn-tonal m3-btn-sm" type="button" data-act="save">Save version</button>${p.versions.length ? '<button class="m3-btn m3-btn-text m3-btn-sm" type="button" data-diff="' + latest(p).n + '">Diff</button>' : ""}</div></li>`);
+  if (!p.versions.length && !cards.length) cards.push(`<li class="empty-state"><span class="ms" aria-hidden="true">history_toggle_off</span><strong>No versions yet</strong>Refine a draft to start the history.</li>`);
+  const last = latest(p);
+  [...p.versions].reverse().forEach(v => {
+    const cur = v === last, vw = p.viewing === v.n, s = SOURCES[v.source];
+    cards.push(`<li class="version-card ${cur && !p.viewing ? "current" : ""} ${vw ? "viewing" : ""}">
+      <div class="ver-top"><div class="ver-badge-group"><span class="ver-num">v${v.n}</span><span class="origin-pill ${s.cls}"><span class="ms" aria-hidden="true">${s.icon}</span>${s.label}</span></div><span class="ver-time">${ago(v.at)}</span></div>
+      <div class="ver-summary">${esc(v.summary)}</div>
+      <div class="ver-meta"><span>${esc(v.model)}</span><span aria-hidden="true">·</span><span>${esc(v.task)}</span><span aria-hidden="true">·</span><span class="mono">${v.content.length.toLocaleString()} chars</span></div>
+      <div class="ver-actions">
+        ${cur ? "" : `<button class="m3-btn m3-btn-text m3-btn-sm" type="button" data-view="${v.n}" ${vw ? 'aria-pressed="true"' : ""}><span class="ms" style="font-size:15px" aria-hidden="true">visibility</span> View</button>`}
+        <button class="m3-btn m3-btn-text m3-btn-sm" type="button" data-diff="${v.n}" ${cur && !isDirty(p) ? "disabled" : ""}><span class="ms" style="font-size:15px" aria-hidden="true">difference</span> Diff</button>
+        ${cur ? `<span class="cur-tag">Current</span>` : `<button class="m3-btn m3-btn-tonal m3-btn-sm" type="button" data-restore="${v.n}" ${p.streaming ? "disabled" : ""}><span class="ms" style="font-size:15px" aria-hidden="true">restore</span> Restore</button>`}
+      </div></li>`);
+  });
+  el.timeline.innerHTML = cards.join("");
+}
+function renderLibrary() {
+  const q = ui.libQuery.trim().toLowerCase();
+  el.libTask.innerHTML = ["All", ...TASKS].map(t => `<option ${t === ui.libTask ? "selected" : ""}>${t}</option>`).join("");
+  const list = prompts.filter(p => (ui.libTask === "All" || p.task === ui.libTask) &&
+    (!q || [p.title, p.task, p.model, p.draft, p.content].join("\n").toLowerCase().includes(q))).sort((a, b) => b.updated - a.updated);
+  el.libCount.textContent = list.length === prompts.length ? `${list.length} prompts, most recently updated first` : `${list.length} of ${prompts.length} prompts match`;
+  if (!list.length) { el.libList.innerHTML = `<tr><td colspan="6"><div class="empty-state"><span class="ms" aria-hidden="true">search_off</span><strong>No prompts found</strong>Try a different search or clear the task filter.</div></td></tr>`; return; }
+  el.libList.innerHTML = list.map(p => {
+    const snip = (p.versions.length ? p.content : p.draft).replace(/\s+/g, " ").slice(0, 200);
+    const open = p.id === ui.activeId;
+    const n = p.versions.length;
+    return `<tr class="${open ? "open" : ""}" data-open="${p.id}" ${open ? 'aria-current="true"' : ""}>
+      <th scope="row"><div class="lib-title">${esc(p.title)}${open ? '<span class="meta-chip">Open</span>' : ""}${n ? "" : '<span class="meta-chip">Draft only</span>'}</div><div class="lib-snippet">${esc(snip)}</div></th>
+      <td><span class="meta-chip task">${esc(p.task)}</span></td>
+      <td><span class="meta-chip">${esc(p.model)}</span></td>
+      <td class="num">${n} ${n === 1 ? "version" : "versions"}</td>
+      <td class="when">${ago(p.updated)}</td>
+      <td><button class="lib-open" type="button" data-open="${p.id}" aria-label="Open ${esc(p.title)}"><span>Open</span><span class="ms" aria-hidden="true">arrow_forward</span></button></td></tr>`;
+  }).join("");
+}
+
+/* ==========================================================================
+   ACTIONS
+   ========================================================================== */
+function go(view) {
+  if (ui.view === "workbench" && view !== "workbench") { const p = active(); if (p) flush(p); }
+  ui.view = view; closeNav();
+  if (view === "library") renderLibrary();
+  renderAll();
+  if (view === "settings") $("#darkSwitch").setAttribute("aria-checked", document.documentElement.dataset.theme === "dark");
+}
+function openPrompt(id) {
+  const cur = active(); if (cur && cur.id !== id) flush(cur);
+  ui.activeId = id; ui.view = "workbench"; ui.studioFor = null;
+  const p = active(); ui.mobileTab = p.versions.length ? "artifact" : "studio";
+  syncMobileTab(); closeNav(); renderAll(); renderLibrary();
+}
+function newPrompt(init) {
+  const cur = active(); if (cur) flush(cur);
+  const p = mk(Object.assign({ title: "Untitled prompt", task: "Code Generation", model: "Gemini 3.5 Flash", strategies: ["Concise"] }, init || {}));
+  openPrompt(p.id); ui.mobileTab = "studio"; syncMobileTab();
+  el.draft.focus(); snack("New prompt created");
+}
+function syncMobileTab() {
+  el.ws.dataset.mobileTab = ui.mobileTab;
+  $$(".mobile-tab").forEach(b => b.setAttribute("aria-pressed", b.dataset.tab === ui.mobileTab));
+}
+
+let lastFocus = null;
+function openNav() { el.nav.classList.add("open"); el.navScrim.classList.add("open"); el.menuBtn.setAttribute("aria-expanded", "true"); lastFocus = document.activeElement; el.nav.querySelector(".m3-fab").focus(); }
+function closeNav() { if (!el.nav.classList.contains("open")) return; el.nav.classList.remove("open"); el.navScrim.classList.remove("open"); el.menuBtn.setAttribute("aria-expanded", "false"); }
+function openSaveDialog() { el.saveNote.value = ""; el.saveScrim.classList.add("open"); lastFocus = document.activeElement; el.saveNote.focus(); }
+function closeSaveDialog() { el.saveScrim.classList.remove("open"); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+
+function copyText(t) {
+  const fallback = () => { const ta = document.createElement("textarea"); ta.value = t; ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} ta.remove(); snack(ok ? "Prompt copied to clipboard" : "Copy failed"); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(() => snack("Prompt copied to clipboard"), fallback); else fallback();
+}
+function download(ext) {
+  const p = active(), text = shown(p);
+  const name = (p.title || "prompt").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + (p.viewing ? "-v" + p.viewing : "") + "." + ext;
+  const body = ext === "json" ? JSON.stringify({ title: p.title, task_type: p.task, target_model: p.model, version: p.viewing || (p.versions.length ? latest(p).n : null), prompt: text }, null, 2) : text;
+  const url = URL.createObjectURL(new Blob([body], { type: ext === "json" ? "application/json" : "text/plain;charset=utf-8" }));
+  const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  snack("Downloaded " + name);
+}
+function addFiles(list) {
+  const p = active(); let added = 0, skipped = [];
+  Array.from(list).forEach(f => {
+    if (p.files.length >= MAX_FILES) { skipped.push(f.name + " (max " + MAX_FILES + " files)"); return; }
+    if (f.size > MAX_FILE_BYTES) { skipped.push(f.name + " (over 1 MB)"); return; }
+    if (p.files.some(x => x.name === f.name && x.size === f.size)) { skipped.push(f.name + " (already attached)"); return; }
+    p.files.push({ id: nid("f"), name: f.name, size: f.size, type: fileType(f.name) }); added++;
+  });
+  p.updated = Date.now(); renderStudio(p);
+  snack(skipped.length ? `Skipped: ${skipped.join(", ")}` : `Attached ${added} file${added === 1 ? "" : "s"}`);
+}
+
+/* ==========================================================================
+   EVENTS
+   ========================================================================== */
+$("#newBtn").addEventListener("click", () => newPrompt());
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-nav],[data-action],[data-open]"); if (!t) return;
+  if (t.dataset.nav) go(t.dataset.nav);
+  else if (t.dataset.action === "new") newPrompt();
+  else if (t.dataset.open) openPrompt(t.dataset.open);
+});
+el.menuBtn.addEventListener("click", openNav); el.navScrim.addEventListener("click", closeNav);
+$("#themeBtn").addEventListener("click", toggleTheme);
+$("#darkSwitch").addEventListener("click", toggleTheme);
+function toggleTheme() {
+  const d = document.documentElement, dark = d.dataset.theme !== "dark";
+  d.dataset.theme = dark ? "dark" : "light";
+  $("#themeIcon").textContent = dark ? "light_mode" : "dark_mode";
+  $("#themeBtn").setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+  $("#darkSwitch").setAttribute("aria-checked", dark);
+}
+el.title.addEventListener("input", e => { const p = active(); p.title = e.target.value; p.updated = Date.now(); });
+el.title.addEventListener("blur", () => { const p = active(); if (!p.title.trim()) { p.title = "Untitled prompt"; el.title.value = p.title; } renderLibrary(); });
+el.task.addEventListener("change", e => { const p = active(); p.task = e.target.value; p.updated = Date.now(); });
+el.model.addEventListener("change", e => { const p = active(); p.model = e.target.value; p.updated = Date.now(); el.modelBadge.textContent = p.model; });
+el.strat.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return; const p = active(), s = b.dataset.s;
+  p.strategies = p.strategies.includes(s) ? p.strategies.filter(x => x !== s) : [...p.strategies, s];
+  b.setAttribute("aria-pressed", p.strategies.includes(s));
+});
+el.draft.addEventListener("input", e => { const p = active(); if (p.versions.length) p.instruction = e.target.value; else p.draft = e.target.value; p.updated = Date.now(); renderDraftMeta(p); });
+el.draft.addEventListener("keydown", e => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); submitStudio(); } });
+el.refine.addEventListener("click", submitStudio);
+function submitStudio() {
+  const p = active();
+  if (!p.versions.length) return startRefine(p, { fromDraft: true });
+  const ins = p.instruction.trim();
+  if (!ins) { snack("Describe the change you want first"); el.draft.focus(); return; }
+  startRefine(p, { fromDraft: false, instruction: ins });
+}
+el.startOver.addEventListener("click", () => startRefine(active(), { fromDraft: true }));
+$$(".quick-chip").forEach(c => c.addEventListener("click", () => {
+  const p = active(); if (p.streaming) return;
+  const t = (p.instruction.trim() ? p.instruction.replace(/\s+$/, "") + "\n" : "") + c.dataset.quick;
+  p.instruction = t.slice(0, MAX_DRAFT); el.draft.value = p.instruction; renderDraftMeta(p); el.draft.focus();
+}));
+el.drop.addEventListener("click", () => el.fileInput.click());
+el.drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.fileInput.click(); } });
+el.fileInput.addEventListener("change", e => { if (e.target.files.length) addFiles(e.target.files); e.target.value = ""; });
+el.drop.addEventListener("dragover", e => { e.preventDefault(); el.drop.classList.add("dragover"); });
+el.drop.addEventListener("dragleave", () => el.drop.classList.remove("dragover"));
+el.drop.addEventListener("drop", e => { e.preventDefault(); el.drop.classList.remove("dragover"); if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
+el.files.addEventListener("click", e => {
+  const b = e.target.closest("[data-rm]"); if (!b) return; const p = active(), f = p.files.find(x => x.id === b.dataset.rm);
+  p.files = p.files.filter(x => x.id !== b.dataset.rm); p.updated = Date.now(); renderStudio(p); snack(`Removed ${f.name}`);
+  (el.files.querySelector("[data-rm]") || el.drop).focus();
+});
+/* Artifact */
+$$(".seg-btn").forEach(b => b.addEventListener("click", () => { const p = active(); p.mode = b.dataset.mode; renderArtifact(p); }));
+el.editor.addEventListener("input", e => {
+  const p = active(); if (p.viewing || p.streaming) return;
+  p.content = e.target.value; p.updated = Date.now();
+  renderStatus(p); renderMetrics(p);
+  const dirty = isDirty(p); el.save.disabled = !dirty;
+  el.copy.disabled = el.dl.disabled = !p.content.trim();
+  el.footHint.textContent = dirty ? "Unsaved edits. They are saved as a Manual edit when you switch prompts or refine." : "";
+  clearTimeout(ui.histT); ui.histT = setTimeout(() => renderHistory(p), 250);
+});
+el.diffBase.addEventListener("change", () => { const p = active(); p.diffBase = Number(el.diffBase.value); renderDiff(p); });
+el.copy.addEventListener("click", () => copyText(shown(active())));
+el.dl.addEventListener("click", e => { e.stopPropagation(); const o = el.dlMenu.classList.toggle("open"); el.dl.setAttribute("aria-expanded", o); if (o) el.dlMenu.querySelector("button").focus(); });
+el.dlMenu.addEventListener("click", e => { const b = e.target.closest("[data-export]"); if (b) { download(b.dataset.export); closeMenu(true); } });
+el.dlMenu.addEventListener("keydown", e => {
+  const items = Array.from(el.dlMenu.querySelectorAll("button")), i = items.indexOf(document.activeElement);
+  if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+  if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+});
+function closeMenu(refocus) { if (!el.dlMenu.classList.contains("open")) return; el.dlMenu.classList.remove("open"); el.dl.setAttribute("aria-expanded", "false"); if (refocus) el.dl.focus(); }
+document.addEventListener("click", e => { if (!e.target.closest(".menu-wrapper")) closeMenu(); });
+el.save.addEventListener("click", openSaveDialog);
+$("#saveCancel").addEventListener("click", closeSaveDialog);
+$("#saveConfirm").addEventListener("click", () => {
+  const p = active(); const note = el.saveNote.value.trim();
+  if (isDirty(p)) { const had = p.versions.length; flush(p, note || (had ? undefined : "Written by hand")); if (note) latest(p).summary = note; snack(`Saved v${latest(p).n}`); }
+  closeSaveDialog(); renderAll();
+});
+el.saveNote.addEventListener("keydown", e => { if (e.key === "Enter") $("#saveConfirm").click(); });
+el.saveScrim.addEventListener("click", e => { if (e.target === el.saveScrim) closeSaveDialog(); });
+/* Banner + history */
+$("#bannerBack").addEventListener("click", () => { const p = active(); p.viewing = null; renderAll(); });
+$("#bannerDiff").addEventListener("click", () => { const p = active(); p.diffBase = p.viewing; p.mode = "diff"; renderAll(); });
+$("#bannerRestore").addEventListener("click", () => restore(active(), active().viewing));
+function restore(p, n) {
+  if (p.streaming) return; const src = p.versions.find(v => v.n === n); if (!src) return;
+  flush(p); p.viewing = null; p.content = src.content;
+  const v = addVersion(p, "restored", `Restored from v${n}`, src.content);
+  p.mode = "edit"; renderAll(); renderLibrary(); snack(`Restored v${n} as v${v.n}`);
+}
+el.timeline.addEventListener("click", e => {
+  const p = active(), b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.view) { p.viewing = Number(b.dataset.view); p.diffBase = p.viewing; if (p.mode === "diff") p.mode = "diff"; else p.mode = "edit"; ui.mobileTab = "artifact"; renderAll(); }
+  else if (b.dataset.diff) { p.viewing = null; p.diffBase = Number(b.dataset.diff); p.mode = "diff"; ui.mobileTab = "artifact"; renderAll(); }
+  else if (b.dataset.restore) restore(p, Number(b.dataset.restore));
+  else if (b.dataset.act === "save") openSaveDialog();
+});
+el.historyBtn.addEventListener("click", () => { ui.historyOpen = !ui.historyOpen; renderTop(); renderHistory(active()); });
+$("#closeHistory").addEventListener("click", () => { ui.historyOpen = false; renderTop(); renderHistory(active()); el.historyBtn.focus(); });
+el.mobileTabs.addEventListener("click", e => { const b = e.target.closest(".mobile-tab"); if (b) { ui.mobileTab = b.dataset.tab; syncMobileTab(); } });
+/* Library filters */
+el.libSearch.addEventListener("input", e => { ui.libQuery = e.target.value; renderLibrary(); });
+el.libTask.addEventListener("change", e => { ui.libTask = e.target.value; renderLibrary(); });
+/* Global keys */
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (el.saveScrim.classList.contains("open")) closeSaveDialog();
+  else if (el.dlMenu.classList.contains("open")) closeMenu(true);
+  else if (el.nav.classList.contains("open")) { closeNav(); el.menuBtn.focus(); }
+  else if (ui.view === "workbench" && ui.historyOpen && window.innerWidth <= 1120) { ui.historyOpen = false; renderTop(); renderHistory(active()); el.historyBtn.focus(); }
+});
+/* Focus trap for dialog and mobile drawer */
+document.addEventListener("keydown", e => {
+  if (e.key !== "Tab") return;
+  const box = el.saveScrim.classList.contains("open") ? el.saveScrim : el.nav.classList.contains("open") ? el.nav : null; if (!box) return;
+  const f = Array.from(box.querySelectorAll("button:not(:disabled),input,select")).filter(x => x.offsetParent !== null);
+  if (!f.length) return; const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+window.addEventListener("resize", () => { if (window.innerWidth > 900) closeNav(); });
+
+/* ==========================================================================
+   INIT
+   ========================================================================== */
+el.task.innerHTML = TASKS.map(t => `<option>${t}</option>`).join("");
+el.model.innerHTML = MODELS.map(t => `<option>${t}</option>`).join("");
+el.strat.innerHTML = STRATS.map(s => `<button type="button" class="m3-filter-chip" data-s="${s}" aria-pressed="false"><span class="ms check-icon" aria-hidden="true">check</span>${s}</button>`).join("");
+seed();
+ui.activeId = prompts[0].id; ui.mobileTab = "artifact";
+renderLibrary(); renderAll();
+/* Icon font fallback */
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => {
+  if (!document.fonts.check("20px 'Material Symbols Outlined'")) document.documentElement.classList.add("no-icons");
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Prompt Forge — API required by the UI design</title>
+<style>
+:root {
+  --primary:#3F51B5; --primary-container:#E0E4FF; --on-primary-container:#00105C;
+  --surface:#F8F9FC; --card:#FFFFFF; --sc:#ECEEF4; --sc-low:#F2F4F8;
+  --on-surface:#1A1C22; --muted:#444752; --outline:#C4C6D2;
+  --get:#D4F5DC; --on-get:#073818; --post:#E0E4FF; --on-post:#00105C;
+  --patch:#FEF0C7; --on-patch:#5C3D00; --del:#FFDAD6; --on-del:#410002;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --primary:#BAC3FF; --primary-container:#25389C; --on-primary-container:#E0E4FF;
+    --surface:#111318; --card:#191B22; --sc:#1D2027; --sc-low:#15171D;
+    --on-surface:#E3E4EC; --muted:#C4C6D2; --outline:#444752;
+    --get:#143D22; --on-get:#B7F0C5; --post:#25389C; --on-post:#E0E4FF;
+    --patch:#4D3500; --on-patch:#FFE08A; --del:#690005; --on-del:#FFDAD6;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface);color:var(--on-surface);font:15px/1.6 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+a{color:var(--primary)}
+.wrap{max-width:1040px;margin:0 auto;padding:40px 24px 80px}
+header h1{font-size:28px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 24px;max-width:780px}
+nav.toc{background:var(--card);border:1px solid var(--outline);border-radius:16px;padding:16px 20px;margin-bottom:32px}
+nav.toc ol{margin:0;padding-left:20px;columns:2;column-gap:32px}
+h2{font-size:21px;margin:48px 0 12px;padding-top:8px;border-top:1px solid var(--outline)}
+h3{font-size:17px;margin:28px 0 8px}
+p,li{max-width:820px}
+code{background:var(--sc);padding:1px 5px;border-radius:5px}
+pre{background:var(--sc-low);border:1px solid var(--outline);border-radius:12px;padding:14px 16px;overflow-x:auto;line-height:1.5}
+pre code{background:none;padding:0}
+.tbl{overflow-x:auto;border:1px solid var(--outline);border-radius:12px;background:var(--card);margin:12px 0}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--outline)}
+thead th{background:var(--sc);font-size:13px;font-weight:600}
+tbody tr:last-child>*{border-bottom:none}
+.m{display:inline-block;min-width:58px;text-align:center;font:600 12px/1 "JetBrains Mono",ui-monospace,monospace;padding:5px 7px;border-radius:6px}
+.GET{background:var(--get);color:var(--on-get)} .POST{background:var(--post);color:var(--on-post)}
+.PATCH{background:var(--patch);color:var(--on-patch)} .DELETE{background:var(--del);color:var(--on-del)}
+.ep{background:var(--card);border:1px solid var(--outline);border-radius:16px;padding:4px 20px 16px;margin:18px 0}
+.ep h3{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px}
+.ep h3 code{background:none;font-size:15px;padding:0}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--primary-container);color:var(--on-primary-container)}
+.tag.exists{background:var(--get);color:var(--on-get)}
+.note{border-left:4px solid var(--primary);background:var(--card);padding:10px 16px;border-radius:0 12px 12px 0;margin:14px 0}
+.muted{color:var(--muted)}
+@media (max-width:700px){nav.toc ol{columns:1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Prompt Forge API</h1>
+  <p class="lede">The backend endpoints needed by the UI design in <a href="prompt-forge-ui.html"><code>prompt-forge-ui.html</code></a>: the Workbench, version history, Library and Settings. This is a proposal. Only <code>GET /hello</code> and <code>POST /refine_prompt</code> exist in <code>api/</code> today.</p>
+</header>
+
+<nav class="toc" aria-label="Contents">
+  <ol>
+    <li><a href="#conventions">Conventions</a></li>
+    <li><a href="#summary">Endpoint summary</a></li>
+    <li><a href="#models">Data model</a></li>
+    <li><a href="#options">Options and limits</a></li>
+    <li><a href="#prompts">Prompts</a></li>
+    <li><a href="#refine">Refinement</a></li>
+    <li><a href="#versions">Versions</a></li>
+    <li><a href="#files">Context files</a></li>
+    <li><a href="#mapping">UI action → API call</a></li>
+    <li><a href="#client">What stays in the browser</a></li>
+    <li><a href="#questions">Open questions</a></li>
+  </ol>
+</nav>
+
+<!-- ======================================================= -->
+<h2 id="conventions">1. Conventions</h2>
+<ul>
+  <li><strong>Format:</strong> JSON in and out, except file upload (<code>multipart/form-data</code>) and streamed refinement (<code>text/event-stream</code>).</li>
+  <li><strong>Naming:</strong> plural resource paths (<code>/prompts</code>) and <code>snake_case</code> fields. The existing <code>/refine_prompt</code> keeps its path.</li>
+  <li><strong>IDs:</strong> prompts and files use opaque string IDs (UUIDs). Versions use a number <code>n</code> per prompt (v1, v2, …), as the UI shows them.</li>
+  <li><strong>Times:</strong> ISO 8601 in UTC, for example <code>2026-12-29T10:15:00Z</code>. The UI formats them as "3h ago".</li>
+  <li><strong>Errors:</strong> <code>{"detail": "…"}</code>, as in the current API. Validation failures use FastAPI's standard 422 body.</li>
+  <li><strong>Lists:</strong> paginated with <code>limit</code> (default 50, max 100) and an opaque <code>cursor</code>. Responses return <code>items</code>, <code>total</code> and <code>next_cursor</code>.</li>
+  <li><strong>Versions are immutable.</strong> Nothing edits or deletes a version. Saving, refining and restoring each append a new one.</li>
+  <li><strong>Target model vs refining model:</strong> <code>target_model</code> is the model the prompt is <em>written for</em> (GPT-4o, Claude, …). It shapes the instructions given to the refiner. The refinement itself always runs on the server's <code>GEMINI_MODEL</code>.</li>
+  <li><strong>Auth:</strong> the design has no sign-in. See <a href="#questions">open questions</a>.</li>
+</ul>
+
+<!-- ======================================================= -->
+<h2 id="summary">2. Endpoint summary</h2>
+<div class="tbl"><table>
+  <thead><tr><th scope="col">Method</th><th scope="col">Path</th><th scope="col">Purpose</th><th scope="col">Used by</th></tr></thead>
+  <tbody>
+    <tr><td><span class="m GET">GET</span></td><td><code>/options</code></td><td>Task types, target models, strategies, limits</td><td>Workbench selects and chips, Library filter</td></tr>
+    <tr><td><span class="m GET">GET</span></td><td><code>/prompts</code></td><td>Search and list prompts</td><td>Library table, nav count</td></tr>
+    <tr><td><span class="m POST">POST</span></td><td><code>/prompts</code></td><td>Create a prompt</td><td>New prompt</td></tr>
+    <tr><td><span class="m GET">GET</span></td><td><code>/prompts/{prompt_id}</code></td><td>Load one prompt with its files and latest version</td><td>Opening a prompt</td></tr>
+    <tr><td><span class="m PATCH">PATCH</span></td><td><code>/prompts/{prompt_id}</code></td><td>Update title, configuration, strategies or draft</td><td>Title field, selects, chips, draft box</td></tr>
+    <tr><td><span class="m POST">POST</span></td><td><code>/prompts/{prompt_id}/refine</code></td><td>Refine the draft, or re-refine with an instruction. Creates a version. Can stream.</td><td>Refine, Re-refine, quick chips, Start over</td></tr>
+    <tr><td><span class="m GET">GET</span></td><td><code>/prompts/{prompt_id}/versions</code></td><td>Version history without content</td><td>History sheet, Diff "Compare" select</td></tr>
+    <tr><td><span class="m GET">GET</span></td><td><code>/prompts/{prompt_id}/versions/{n}</code></td><td>One version with content</td><td>Viewing an old version, Diff</td></tr>
+    <tr><td><span class="m POST">POST</span></td><td><code>/prompts/{prompt_id}/versions</code></td><td>Save the edited artifact as a manual version</td><td>Save version dialog, auto-save on switch</td></tr>
+    <tr><td><span class="m POST">POST</span></td><td><code>/prompts/{prompt_id}/versions/{n}/restore</code></td><td>Copy an old version into a new one</td><td>Restore as new version</td></tr>
+    <tr><td><span class="m POST">POST</span></td><td><code>/prompts/{prompt_id}/files</code></td><td>Upload context files</td><td>Drop zone</td></tr>
+    <tr><td><span class="m DELETE">DELETE</span></td><td><code>/prompts/{prompt_id}/files/{file_id}</code></td><td>Remove a context file</td><td>File chip ✕</td></tr>
+    <tr><td><span class="m POST">POST</span></td><td><code>/refine_prompt</code> <span class="tag exists">exists</span></td><td>Stateless refinement of raw text. Kept as is.</td><td>Not used by the new UI</td></tr>
+    <tr><td><span class="m GET">GET</span></td><td><code>/hello</code> <span class="tag exists">exists</span></td><td>Static greeting / smoke test</td><td>—</td></tr>
+  </tbody>
+</table></div>
+
+<!-- ======================================================= -->
+<h2 id="models">3. Data model</h2>
+
+<h3>Prompt</h3>
+<pre><code>{
+  "id": "b3c1…",
+  "title": "PR security review",          // 1–80 chars; default "Untitled prompt"
+  "task_type": "Code Review",             // one of /options task_types
+  "target_model": "Gemini 2.5 Pro",       // one of /options target_models
+  "strategies": ["Strict JSON", "Concise"], // subset of /options strategies
+  "draft": "Review pull request diffs…",  // original draft, 0–10,000 chars
+  "files": [ContextFile, …],              // at most 10
+  "latest_version": Version | null,       // with content; null = "Draft only"
+  "version_count": 3,
+  "created_at": "…",
+  "updated_at": "…"
+}</code></pre>
+
+<h3>PromptSummary <span class="muted">(Library row)</span></h3>
+<pre><code>{
+  "id": "b3c1…",
+  "title": "PR security review",
+  "task_type": "Code Review",
+  "target_model": "Gemini 2.5 Pro",
+  "version_count": 3,                     // 0 shows the "Draft only" chip
+  "snippet": "# Role\nYou are a senior…", // first 200 chars of the latest version, or of the draft
+  "updated_at": "…"
+}</code></pre>
+
+<h3>Version</h3>
+<pre><code>{
+  "n": 3,
+  "source": "rerefined",                  // refined | rerefined | manual | restored
+  "summary": "Instruction: Add a severity rubric", // the note shown in history
+  "task_type": "Code Review",             // configuration when the version was made
+  "target_model": "Gemini 2.5 Pro",
+  "restored_from": null,                  // n of the source version when source = restored
+  "char_count": 2140,
+  "created_at": "…",
+  "content": "# Role\n…"                  // omitted in list responses
+}</code></pre>
+
+<h3>ContextFile</h3>
+<pre><code>{
+  "id": "f_91…",
+  "name": "api-schema.yaml",
+  "size": 4300,                           // bytes, at most 1,048,576
+  "type": "YAML",                         // from the extension, shown on the chip
+  "created_at": "…"
+}</code></pre>
+
+<!-- ======================================================= -->
+<h2 id="options">4. Options and limits</h2>
+
+<div class="ep">
+  <h3><span class="m GET">GET</span><code>/options</code></h3>
+  <p>The values the UI currently hard-codes. Serving them lets the backend change models and limits without a frontend release, and validation uses the same lists.</p>
+<pre><code>200 OK
+{
+  "task_types": ["Code Review", "Code Generation", "Data Extraction", "System Prompt",
+                 "Agentic Workflow", "Summarization", "Technical Writing", "Classification"],
+  "target_models": ["Gemini 3.5 Flash", "Gemini 2.5 Pro", "Gemini 2.5 Flash",
+                    "Claude 3.7 Sonnet", "GPT-4o", "Llama 3.3 70B"],
+  "strategies": ["Chain-of-Thought", "Few-Shot", "Strict JSON", "Concise", "XML Tags"],
+  "defaults": { "task_type": "Code Generation", "target_model": "Gemini 3.5 Flash", "strategies": ["Concise"] },
+  "limits": {
+    "max_draft_chars": 10000,
+    "max_instruction_chars": 10000,
+    "max_title_chars": 80,
+    "max_note_chars": 120,
+    "max_files": 10,
+    "max_file_bytes": 1048576,
+    "file_extensions": [".md", ".txt", ".json", ".yaml", ".yml", ".py", ".ts", ".sql", ".pdf"]
+  }
+}</code></pre>
+</div>
+
+<!-- ======================================================= -->
+<h2 id="prompts">5. Prompts</h2>
+
+<div class="ep">
+  <h3><span class="m GET">GET</span><code>/prompts</code></h3>
+  <p>The Library table. The response's <code>total</code> with no filters also gives the nav-rail count.</p>
+  <div class="tbl"><table>
+    <thead><tr><th scope="col">Query parameter</th><th scope="col">Description</th></tr></thead>
+    <tbody>
+      <tr><td><code>q</code></td><td>Case-insensitive search over title, task type, target model, draft and latest version content.</td></tr>
+      <tr><td><code>task_type</code></td><td>Exact match. Leave it out for "All".</td></tr>
+      <tr><td><code>sort</code></td><td><code>-updated_at</code> (default, newest first). Room for <code>title</code> and <code>-created_at</code> later.</td></tr>
+      <tr><td><code>limit</code>, <code>cursor</code></td><td>Pagination.</td></tr>
+    </tbody>
+  </table></div>
+<pre><code>200 OK
+{ "items": [PromptSummary, …], "total": 6, "next_cursor": null }</code></pre>
+</div>
+
+<div class="ep">
+  <h3><span class="m POST">POST</span><code>/prompts</code></h3>
+  <p>The "New prompt" button. Every field is optional: missing values come from <code>/options</code> defaults.</p>
+<pre><code>{
+  "title": "Untitled prompt",
+  "task_type": "Code Generation",
+  "target_model": "Gemini 3.5 Flash",
+  "strategies": ["Concise"],
+  "draft": ""
+}
+
+201 Created   Location: /prompts/{id}
+Prompt</code></pre>
+  <p class="muted">Errors: 422 invalid values.</p>
+</div>
+
+<div class="ep">
+  <h3><span class="m GET">GET</span><code>/prompts/{prompt_id}</code></h3>
+  <p>Everything the Workbench needs to open a prompt: configuration, draft, files and the latest version's content. Version history loads separately.</p>
+<pre><code>200 OK
+Prompt</code></pre>
+  <p class="muted">Errors: 404.</p>
+</div>
+
+<div class="ep">
+  <h3><span class="m PATCH">PATCH</span><code>/prompts/{prompt_id}</code></h3>
+  <p>Partial update for the title field, task and model selects, strategy chips and the draft box. The client debounces it (about 500 ms) and sends it on blur. It never creates a version. A blank title is stored as "Untitled prompt".</p>
+<pre><code>{ "title": "PR security review", "task_type": "Code Review",
+  "target_model": "Gemini 2.5 Pro", "strategies": ["Strict JSON"], "draft": "…" }
+
+200 OK
+Prompt</code></pre>
+  <p class="muted">Errors: 404, 422.</p>
+  <div class="note">The draft can be edited only while the prompt has no versions. After the first refine the box holds a re-refine <em>instruction</em>, which is not stored. It is sent with <code>/refine</code>. The UI's "Original draft" panel shows <code>draft</code>, which stays fixed after that.</div>
+</div>
+
+<!-- ======================================================= -->
+<h2 id="refine">6. Refinement</h2>
+
+<div class="ep">
+  <h3><span class="m POST">POST</span><code>/prompts/{prompt_id}/refine</code></h3>
+  <p>Runs the Gemini refiner and appends a version. It uses the prompt's stored <code>task_type</code>, <code>target_model</code>, <code>strategies</code> and the extracted text of its context files. Three modes cover the UI's buttons:</p>
+  <div class="tbl"><table>
+    <thead><tr><th scope="col"><code>mode</code></th><th scope="col">UI action</th><th scope="col">Input</th><th scope="col">New version <code>source</code> / <code>summary</code></th></tr></thead>
+    <tbody>
+      <tr><td><code>draft</code></td><td>Refine, first time</td><td>The stored <code>draft</code></td><td><code>refined</code> / "Refined for {model} ({task})"</td></tr>
+      <tr><td><code>draft</code></td><td>Start over from original draft</td><td>The stored <code>draft</code></td><td><code>rerefined</code> / "Re-refined from original draft"</td></tr>
+      <tr><td><code>instruction</code></td><td>Re-refine, quick chips (Tighten, Add constraints, Add examples)</td><td>The current version's content plus <code>instruction</code></td><td><code>rerefined</code> / "Instruction: {first 110 chars}"</td></tr>
+    </tbody>
+  </table></div>
+<pre><code>{
+  "mode": "instruction",
+  "instruction": "Tighten the wording and remove redundancy without losing meaning.",
+  "base_version": 3          // the version the user is looking at; see 409 below
+}
+
+201 Created
+Version                      // with content</code></pre>
+
+  <h3 style="margin-top:20px">Streaming</h3>
+  <p>The artifact pane shows text arriving while it refines. With <code>Accept: text/event-stream</code> the same request returns Server-Sent Events instead:</p>
+<pre><code>event: delta
+data: {"text": "# Role\nYou are a"}
+
+event: delta
+data: {"text": " senior application security engineer…"}
+
+event: done
+data: {Version}
+
+event: error
+data: {"status": 502, "detail": "Prompt refinement failed while calling the model."}</code></pre>
+  <p>No version is saved unless <code>done</code> is sent. If the client disconnects the refinement is cancelled. The model may not truncate or block a reply: the existing <code>finish_reason</code> check gives an <code>error</code> event instead.</p>
+
+  <h3 style="margin-top:20px">Errors</h3>
+  <div class="tbl"><table>
+    <thead><tr><th scope="col">Status</th><th scope="col">When</th></tr></thead>
+    <tbody>
+      <tr><td>404</td><td>Unknown prompt</td></tr>
+      <tr><td>409</td><td>A refinement is already running for this prompt, or <code>base_version</code> is not the latest (another tab added a version).</td></tr>
+      <tr><td>422</td><td><code>mode=draft</code> with an empty draft; <code>mode=instruction</code> with no versions yet ("Nothing to re-refine yet") or an empty instruction; text over 10,000 chars.</td></tr>
+      <tr><td>502</td><td>The model call failed (<code>PromptRefinementError</code>).</td></tr>
+      <tr><td>503</td><td><code>GOOGLE_API_KEY</code> not set (<code>MissingApiKeyError</code>).</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note"><strong>Before you refine, save unsaved edits.</strong> The UI saves unsaved artifact edits as a Manual version before a refine. The client should call <code>POST /versions</code> first, then send <code>/refine</code> with the new <code>base_version</code>.</div>
+</div>
+
+<div class="ep">
+  <h3><span class="m POST">POST</span><code>/refine_prompt</code> <span class="tag exists">exists</span></h3>
+  <p><code>{"text"}</code> → <code>{"refined_prompt"}</code>. It stays as a stateless endpoint. The new <code>/refine</code> reuses its <code>PromptRefiner</code>, extended to take task type, target model, strategies, file text and an optional instruction.</p>
+</div>
+
+<!-- ======================================================= -->
+<h2 id="versions">7. Versions</h2>
+
+<div class="ep">
+  <h3><span class="m GET">GET</span><code>/prompts/{prompt_id}/versions</code></h3>
+  <p>Version history, newest first, without <code>content</code>. A prompt has a few dozen versions at most, so this is not paginated. The sheet's "Working copy" card is browser state, not a version.</p>
+<pre><code>200 OK
+{ "items": [Version, …] }    // without content</code></pre>
+</div>
+
+<div class="ep">
+  <h3><span class="m GET">GET</span><code>/prompts/{prompt_id}/versions/{n}</code></h3>
+  <p>Loads a version's content to view it read-only, or as the Diff base. The client caches versions because they never change.</p>
+<pre><code>200 OK
+Version                      // with content</code></pre>
+  <p class="muted">Errors: 404.</p>
+</div>
+
+<div class="ep">
+  <h3><span class="m POST">POST</span><code>/prompts/{prompt_id}/versions</code></h3>
+  <p>The "Save version" dialog. The UI also calls it on its own to keep unsaved edits when the user switches prompts or refines. It creates a <code>manual</code> version.</p>
+<pre><code>{
+  "content": "# Role\n…",
+  "note": "Ready for production",    // optional, ≤120 chars
+  "base_version": 3                  // null when the prompt has no versions
+}
+
+201 Created
+Version</code></pre>
+  <p>When <code>note</code> is empty the server writes the summary: "Edited by hand (+31 / -9 words)", using the same word diff as the UI, or "Written by hand" for v1.</p>
+  <p class="muted">Errors: 404; 409 if <code>base_version</code> is not the latest; 422 if the content is empty or the same as the latest version.</p>
+</div>
+
+<div class="ep">
+  <h3><span class="m POST">POST</span><code>/prompts/{prompt_id}/versions/{n}/restore</code></h3>
+  <p>"Restore as new version": copies version <code>n</code> into a new <code>restored</code> version with summary "Restored from v{n}". Nothing is overwritten. No body.</p>
+<pre><code>201 Created
+Version</code></pre>
+  <p class="muted">Errors: 404; 409 if a refinement is running.</p>
+</div>
+
+<!-- ======================================================= -->
+<h2 id="files">8. Context files</h2>
+
+<div class="ep">
+  <h3><span class="m POST">POST</span><code>/prompts/{prompt_id}/files</code></h3>
+  <p><code>multipart/form-data</code> with one or more <code>files</code> parts. The UI attaches whatever it can and reports the rest in a snackbar ("Skipped: …"), so the server does the same rather than failing the whole request. The server stores the file and its extracted text (PDF → text), which <code>/refine</code> reads.</p>
+<pre><code>201 Created
+{
+  "added":   [ContextFile, …],
+  "skipped": [ { "name": "big.pdf", "reason": "larger than 1 MB" },
+               { "name": "notes.md", "reason": "already attached" },
+               { "name": "x.exe",   "reason": "file type not allowed" },
+               { "name": "eleventh.md", "reason": "max 10 files" } ]
+}</code></pre>
+  <p>"Already attached" means the same name and size. The request fails only with 404 (unknown prompt) or 413 (body over the overall limit).</p>
+</div>
+
+<div class="ep">
+  <h3><span class="m DELETE">DELETE</span><code>/prompts/{prompt_id}/files/{file_id}</code></h3>
+  <p>The ✕ on a file chip. Existing versions are unaffected.</p>
+<pre><code>204 No Content</code></pre>
+  <p class="muted">Errors: 404.</p>
+</div>
+
+<!-- ======================================================= -->
+<h2 id="mapping">9. UI action → API call</h2>
+<div class="tbl"><table>
+  <thead><tr><th scope="col">Screen</th><th scope="col">Action</th><th scope="col">Call</th></tr></thead>
+  <tbody>
+    <tr><td>App start</td><td>Load selects, chips, limits and the nav count</td><td><code>GET /options</code>, <code>GET /prompts?limit=1</code> (for <code>total</code>)</td></tr>
+    <tr><td>Nav rail / Library</td><td>New prompt</td><td><code>POST /prompts</code></td></tr>
+    <tr><td>Library</td><td>Show, search, filter by task</td><td><code>GET /prompts?q=&amp;task_type=</code> (search debounced)</td></tr>
+    <tr><td>Library</td><td>Open a row</td><td><code>GET /prompts/{id}</code>, <code>GET /prompts/{id}/versions</code></td></tr>
+    <tr><td>Workbench top bar</td><td>Edit the title</td><td><code>PATCH /prompts/{id}</code></td></tr>
+    <tr><td>Studio pane</td><td>Change task type, target model or strategies; type the draft</td><td><code>PATCH /prompts/{id}</code></td></tr>
+    <tr><td>Studio pane</td><td>Drop or browse files</td><td><code>POST /prompts/{id}/files</code></td></tr>
+    <tr><td>Studio pane</td><td>Remove a file</td><td><code>DELETE /prompts/{id}/files/{file_id}</code></td></tr>
+    <tr><td>Studio pane</td><td>Refine (Ctrl/⌘+Enter)</td><td><code>POST /prompts/{id}/refine</code> <code>mode=draft</code> (streamed)</td></tr>
+    <tr><td>Studio pane</td><td>Re-refine, quick chips</td><td>Save unsaved edits first, then <code>POST …/refine</code> <code>mode=instruction</code></td></tr>
+    <tr><td>Studio pane</td><td>Start over from original draft</td><td><code>POST …/refine</code> <code>mode=draft</code></td></tr>
+    <tr><td>Artifact pane</td><td>Save version dialog</td><td><code>POST /prompts/{id}/versions</code></td></tr>
+    <tr><td>Artifact pane</td><td>Switch prompts with unsaved edits</td><td><code>POST /prompts/{id}/versions</code> (no note)</td></tr>
+    <tr><td>Version history</td><td>View an old version, Diff with current</td><td><code>GET /prompts/{id}/versions/{n}</code></td></tr>
+    <tr><td>Version history / banner</td><td>Restore as new version</td><td><code>POST /prompts/{id}/versions/{n}/restore</code></td></tr>
+    <tr><td>Artifact pane</td><td>Edit, Preview, Diff modes; Copy; Download .md / .txt / .json</td><td>None (browser)</td></tr>
+    <tr><td>Settings</td><td>Dark theme</td><td>None (browser)</td></tr>
+  </tbody>
+</table></div>
+
+<!-- ======================================================= -->
+<h2 id="client">10. What stays in the browser</h2>
+<ul>
+  <li><strong>The working copy:</strong> unsaved artifact edits live in the editor until they are saved as a version. There is no server-side autosave of the artifact.</li>
+  <li><strong>The re-refine instruction</strong> until it is sent. It is cleared after a successful re-refine.</li>
+  <li><strong>Word diff, Markdown preview, the character and token estimate (chars ÷ 4), copy and downloads.</strong> They work on content the client already has.</li>
+  <li><strong>UI state:</strong> theme, view mode, history sheet open or closed, mobile tab and Library filters.</li>
+</ul>
+
+<!-- ======================================================= -->
+<h2 id="questions">11. Open questions</h2>
+<ol>
+  <li><strong>Users and auth.</strong> The design has no sign-in. If prompts are per user, every endpoint is scoped to the caller and needs authentication. Which method?</li>
+  <li><strong>Storage.</strong> Prompts, versions and files need a database and file storage. Today the backend has neither. This needs the database-developer's schema work.</li>
+  <li><strong>Deleting and archiving prompts.</strong> The design has no delete action. Should <code>DELETE /prompts/{id}</code> exist (soft delete)?</li>
+  <li><strong>Target model list.</strong> Should <code>target_models</code> stay a curated list, and do they need ids separate from display names (for example <code>gpt-4o</code> vs "GPT-4o")?</li>
+  <li><strong>File text in refinement.</strong> Should the file text go into the refiner's context in full, up to a size limit, or should only the file names be referenced as <code>{{file}}</code> placeholders, as the mockup's output does?</li>
+</ol>
+
+</div>
+</body>
+</html>
