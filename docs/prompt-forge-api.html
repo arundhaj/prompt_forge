@@ -60,7 +60,7 @@ tbody tr:last-child>*{border-bottom:none}
 
 <header>
   <h1>Prompt Forge API</h1>
-  <p class="lede">The backend endpoints needed by the UI design in <a href="prompt-forge-ui.html"><code>prompt-forge-ui.html</code></a>: the Workbench, version history, Library and Settings. This is a proposal. Only <code>GET /hello</code> and <code>POST /refine_prompt</code> exist in <code>api/</code> today.</p>
+  <p class="lede">The backend endpoints needed by the UI design in <a href="prompt-forge-ui.html"><code>prompt-forge-ui.html</code></a>: the Workbench, version history, Library and Settings. This is a proposal. The stateless <code>POST /refine_prompt</code> has been removed; refinement is <code>POST /prompts/{prompt_id}/refine</code>.</p>
 </header>
 
 <nav class="toc" aria-label="Contents">
@@ -83,7 +83,7 @@ tbody tr:last-child>*{border-bottom:none}
 <h2 id="conventions">1. Conventions</h2>
 <ul>
   <li><strong>Format:</strong> JSON in and out, except file upload (<code>multipart/form-data</code>) and streamed refinement (<code>text/event-stream</code>).</li>
-  <li><strong>Naming:</strong> plural resource paths (<code>/prompts</code>) and <code>snake_case</code> fields. The existing <code>/refine_prompt</code> keeps its path.</li>
+  <li><strong>Naming:</strong> plural resource paths (<code>/prompts</code>) and <code>snake_case</code> fields.</li>
   <li><strong>IDs:</strong> prompts and files use opaque string IDs (UUIDs). Versions use a number <code>n</code> per prompt (v1, v2, …), as the UI shows them.</li>
   <li><strong>Times:</strong> ISO 8601 in UTC, for example <code>2026-12-29T10:15:00Z</code>. The UI formats them as "3h ago".</li>
   <li><strong>Errors:</strong> <code>{"detail": "…"}</code>, as in the current API. Validation failures use FastAPI's standard 422 body.</li>
@@ -111,7 +111,6 @@ tbody tr:last-child>*{border-bottom:none}
     <tr><td><span class="m POST">POST</span></td><td><code>/prompts/{prompt_id}/versions/{n}/restore</code></td><td>Copy an old version into a new one</td><td>Restore as new version</td></tr>
     <tr><td><span class="m POST">POST</span></td><td><code>/prompts/{prompt_id}/files</code></td><td>Upload context files</td><td>Drop zone</td></tr>
     <tr><td><span class="m DELETE">DELETE</span></td><td><code>/prompts/{prompt_id}/files/{file_id}</code></td><td>Remove a context file</td><td>File chip ✕</td></tr>
-    <tr><td><span class="m POST">POST</span></td><td><code>/refine_prompt</code> <span class="tag exists">exists</span></td><td>Stateless refinement of raw text. Kept as is.</td><td>Not used by the new UI</td></tr>
     <tr><td><span class="m GET">GET</span></td><td><code>/hello</code> <span class="tag exists">exists</span></td><td>Static greeting / smoke test</td><td>—</td></tr>
   </tbody>
 </table></div>
@@ -287,6 +286,7 @@ Prompt</code></pre>
 201 Created
 Version                      // with content</code></pre>
 
+  <div class="note"><strong>Implementation status.</strong> The JSON response is implemented. <code>base_version</code> is optional (checked only when sent). The lease is taken in one short transaction and the version written in another, so no lock is held during the model call. Context file text is sent in full up to 100,000 characters in total. SSE streaming below is not implemented yet.</div>
   <h3 style="margin-top:20px">Streaming</h3>
   <p>The artifact pane shows text arriving while it refines. With <code>Accept: text/event-stream</code> the same request returns Server-Sent Events instead:</p>
 <pre><code>event: delta
@@ -316,10 +316,6 @@ data: {"status": 502, "detail": "Prompt refinement failed while calling the mode
   <div class="note"><strong>Before you refine, save unsaved edits.</strong> The UI saves unsaved artifact edits as a Manual version before a refine. The client should call <code>POST /versions</code> first, then send <code>/refine</code> with the new <code>base_version</code>.</div>
 </div>
 
-<div class="ep">
-  <h3><span class="m POST">POST</span><code>/refine_prompt</code> <span class="tag exists">exists</span></h3>
-  <p><code>{"text"}</code> → <code>{"refined_prompt"}</code>. It stays as a stateless endpoint. The new <code>/refine</code> reuses its <code>PromptRefiner</code>, extended to take task type, target model, strategies, file text and an optional instruction.</p>
-</div>
 
 <!-- ======================================================= -->
 <h2 id="versions">7. Versions</h2>

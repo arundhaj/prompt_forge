@@ -118,7 +118,7 @@ class _Option:
 
 
 @dataclass
-class _OptionMaps:
+class OptionMaps:
     task_types: dict[str, _Option] = field(default_factory=dict)
     target_models: dict[str, _Option] = field(default_factory=dict)
     strategies: dict[str, _Option] = field(default_factory=dict)
@@ -246,7 +246,7 @@ class PromptsService:
         strategies: list[str] | None,
         draft: str | None,
     ) -> PromptDetail:
-        maps = await self._option_maps()
+        maps = await self.option_maps()
         errors: list[tuple[str, str]] = []
         if task_type is None:
             task_type = maps.default("task_types")
@@ -320,7 +320,7 @@ class PromptsService:
             if row.refine_started_at is not None and row.refine_started_at > row.now - limits.REFINE_LEASE_TIMEOUT:
                 raise RefineInProgressError(str(prompt_id))
 
-        maps = await self._option_maps()
+        maps = await self.option_maps()
         errors = self._validate_codes(
             maps, changes.get("task_type"), changes.get("target_model"), changes.get("strategies")
         )
@@ -403,8 +403,8 @@ class PromptsService:
 
     # Internals
 
-    async def _option_maps(self) -> _OptionMaps:
-        maps = _OptionMaps()
+    async def option_maps(self) -> OptionMaps:
+        maps = OptionMaps()
         for attr, model in (("task_types", TaskType), ("target_models", TargetModel), ("strategies", Strategy)):
             rows = await self._session.execute(
                 select(model.code, model.label, model.sort_order, model.is_active, model.is_default)
@@ -414,7 +414,7 @@ class PromptsService:
 
     @staticmethod
     def _validate_codes(
-        maps: _OptionMaps, task_type: str | None, target_model: str | None, strategies: list[str] | None
+        maps: OptionMaps, task_type: str | None, target_model: str | None, strategies: list[str] | None
     ) -> list[tuple[str, str]]:
         errors: list[tuple[str, str]] = []
 
@@ -448,7 +448,7 @@ class PromptsService:
         if row is None:
             return None
 
-        maps = await self._option_maps()
+        maps = await self.option_maps()
         strategy_codes = list(
             await self._session.scalars(select(PromptStrategy.strategy).where(PromptStrategy.prompt_id == prompt_id))
         )

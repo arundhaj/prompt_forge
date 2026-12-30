@@ -13,7 +13,7 @@ from api.controllers import (
     hello_controller,
     options_controller,
     prompts_controller,
-    refine_prompt_controller,
+    refine_controller,
 )
 
 logger = logging.getLogger(__name__)
@@ -49,7 +49,7 @@ def create_app() -> FastAPI:
     app.include_router(hello_controller.router)
     app.include_router(options_controller.router)
     app.include_router(prompts_controller.router)
-    app.include_router(refine_prompt_controller.router)
+    app.include_router(refine_controller.router)
     return app
 
 
