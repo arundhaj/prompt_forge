@@ -1,7 +1,5 @@
 # Prompt Forge
 
-Agentic AI based web application to build, refine prompts.
-
 Prompt Forge helps you write better prompts for large language models. Draft a
 prompt, let an AI agent refine it, and keep your prompts organised in a
 searchable library.
