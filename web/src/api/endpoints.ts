@@ -6,7 +6,8 @@ import type {
   PromptCreate,
   PromptList,
   PromptUpdate,
-  RefineResponse,
+  PromptVersion,
+  RefineRequest,
 } from './types.ts'
 
 export const getOptions = (signal?: AbortSignal) =>
@@ -27,5 +28,5 @@ export const updatePrompt = (id: string, body: PromptUpdate) =>
 export const deletePrompt = (id: string) =>
   request<void>(`/prompts/${encodeURIComponent(id)}`, { method: 'DELETE' })
 
-export const refinePrompt = (text: string) =>
-  request<RefineResponse>('/refine_prompt', { method: 'POST', body: { text } })
+export const refinePromptById = (id: string, body: RefineRequest) =>
+  request<PromptVersion>(`/prompts/${encodeURIComponent(id)}/refine`, { method: 'POST', body })

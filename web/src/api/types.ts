@@ -99,6 +99,10 @@ export interface ListPromptsParams {
   cursor?: string
 }
 
-export interface RefineResponse {
-  refined_prompt: string
+/** Body of POST /prompts/{id}/refine; `instruction` is required when mode is 'instruction'. */
+export interface RefineRequest {
+  mode: 'draft' | 'instruction'
+  instruction?: string
+  /** Latest version number the client has seen; the API answers 409 if it is no longer the latest. */
+  base_version?: number
 }

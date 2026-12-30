@@ -1,12 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError, describeError, isAbortError } from '../api/client.ts'
-import { createPrompt, getPrompt, refinePrompt, updatePrompt } from '../api/endpoints.ts'
+import { createPrompt, getPrompt, refinePromptById, updatePrompt } from '../api/endpoints.ts'
 import type { Prompt } from '../api/types.ts'
 import { useNotify } from '../notify/NotifyContext.ts'
 import { useOptions } from '../options/OptionsContext.ts'
 import { diffForm, emptyForm, formFromPrompt, isDirty } from './form.ts'
 import type { PromptForm } from './form.ts'
+
+function refineErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 409) return `${error.message}. Reload the prompt and try again.`
+    if (error.status === 422) return `The request was rejected: ${error.message}`
+  }
+  return describeError(error)
+}
 
 export type LoadState = 'ready' | 'loading' | 'not-found' | 'error'
 export type Busy = 'idle' | 'saving' | 'refining'
@@ -35,11 +43,17 @@ export function useWorkbench(promptId: string | undefined, resetKey: unknown) {
   // Bumped on every reset/load so results of in-flight requests for a previous prompt are dropped.
   const epoch = useRef(0)
 
+  // Mirrors of the latest saved id / version number, readable right after applyPrompt in the same run.
+  const promptIdRef = useRef('')
+  const latestRef = useRef(0)
+
   const applyPrompt = useCallback((prompt: Prompt, includeOutput: boolean) => {
     const next = formFromPrompt(prompt)
     setForm(next)
     setSaved(next)
     setId(prompt.id)
+    promptIdRef.current = prompt.id
+    latestRef.current = prompt.latest_version?.n ?? 0
     setVersionCount(prompt.version_count)
     if (includeOutput) setOutput(prompt.latest_version?.content ?? '')
   }, [])
@@ -58,6 +72,8 @@ export function useWorkbench(promptId: string | undefined, resetKey: unknown) {
       setSaved(null)
       setId(null)
       setVersionCount(0)
+      latestRef.current = 0
+      promptIdRef.current = ''
       setOutput('')
       setLoadState('ready')
       return
@@ -141,12 +157,18 @@ export function useWorkbench(promptId: string | undefined, resetKey: unknown) {
     // 2. Refine. A failure here keeps the saved prompt.
     setBusy('refining')
     try {
-      const result = await refinePrompt(draft)
+      // `applyPrompt` above may have just refreshed the base version, so read it from the ref.
+      const version = await refinePromptById(promptIdRef.current, {
+        mode: 'draft',
+        base_version: latestRef.current,
+      })
       if (stale()) return
-      setOutput(result.refined_prompt)
+      setOutput(version.content)
+      latestRef.current = version.n
+      setVersionCount((count) => Math.max(count + 1, version.n))
     } catch (error) {
       if (!stale()) {
-        notify(`Prompt saved, but refining failed. ${describeError(error)}`, 'error')
+        notify(`Prompt saved, but refining failed. ${refineErrorMessage(error)}`, 'error')
       }
     } finally {
       if (!stale()) setBusy('idle')

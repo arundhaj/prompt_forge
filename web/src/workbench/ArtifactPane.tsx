@@ -90,7 +90,7 @@ export function ArtifactPane({ output, busy, onChange }: Props) {
         </Box>
 
         <Alert severity="info" icon={false} sx={{ mx: 2, mb: 1, py: 0 }}>
-          Refined output is not stored yet. It disappears when you leave this page.
+          Each refine is saved as a new version. Manual edits here are not saved yet and are lost when you leave this page.
         </Alert>
 
         <Box sx={{ flex: 1, minHeight: 0, px: 2, pb: 1, display: 'flex' }}>
