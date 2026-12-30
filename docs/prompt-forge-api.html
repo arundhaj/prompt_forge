@@ -103,6 +103,7 @@ tbody tr:last-child>*{border-bottom:none}
     <tr><td><span class="m POST">POST</span></td><td><code>/prompts</code></td><td>Create a prompt</td><td>New prompt</td></tr>
     <tr><td><span class="m GET">GET</span></td><td><code>/prompts/{prompt_id}</code></td><td>Load one prompt with its files and latest version</td><td>Opening a prompt</td></tr>
     <tr><td><span class="m PATCH">PATCH</span></td><td><code>/prompts/{prompt_id}</code></td><td>Update title, configuration, strategies or draft</td><td>Title field, selects, chips, draft box</td></tr>
+    <tr><td><span class="m DELETE">DELETE</span></td><td><code>/prompts/{prompt_id}</code> <span class="tag exists">exists</span></td><td>Delete a prompt (soft delete)</td><td>Library row trash icon, confirm dialog</td></tr>
     <tr><td><span class="m POST">POST</span></td><td><code>/prompts/{prompt_id}/refine</code></td><td>Refine the draft, or re-refine with an instruction. Creates a version. Can stream.</td><td>Refine, Re-refine, quick chips, Start over</td></tr>
     <tr><td><span class="m GET">GET</span></td><td><code>/prompts/{prompt_id}/versions</code></td><td>Version history without content</td><td>History sheet, Diff "Compare" select</td></tr>
     <tr><td><span class="m GET">GET</span></td><td><code>/prompts/{prompt_id}/versions/{n}</code></td><td>One version with content</td><td>Viewing an old version, Diff</td></tr>
@@ -247,6 +248,22 @@ Prompt</code></pre>
   <div class="note">The draft can be edited only while the prompt has no versions. After the first refine the box holds a re-refine <em>instruction</em>, which is not stored. It is sent with <code>/refine</code>. The UI's "Original draft" panel shows <code>draft</code>, which stays fixed after that.</div>
 </div>
 
+<div class="ep">
+  <h3><span class="m DELETE">DELETE</span><code>/prompts/{prompt_id}</code></h3>
+  <p>The trash icon on a Library row, after the "Delete prompt?" confirmation. No body. This is a <strong>soft delete</strong>: the prompt gets <code>deleted_at</code>, and its versions, strategies and context files stay stored but hidden with it. Every other endpoint treats a deleted prompt as missing (404), and <code>GET /prompts</code> leaves it out.</p>
+<pre><code>204 No Content</code></pre>
+  <div class="tbl"><table>
+    <thead><tr><th scope="col">Status</th><th scope="col">When</th></tr></thead>
+    <tbody>
+      <tr><td>404</td><td><code>{"detail": "Prompt not found"}</code>: the prompt does not exist or is already deleted. A repeated delete gives 404; the client can treat it as "already gone".</td></tr>
+      <tr><td>409</td><td><code>{"detail": "A refinement is in progress for this prompt"}</code>: a refine started less than 5 minutes ago. An older (stale) refine does not block the delete.</td></tr>
+      <tr><td>422</td><td><code>prompt_id</code> is not a valid UUID.</td></tr>
+      <tr><td>503</td><td>The database is not configured or unavailable.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note">The check and the delete are one conditional <code>UPDATE</code>, so a refine starting at the same moment cannot slip in between. There is no restore endpoint, so from the user's side the delete cannot be undone. Permanent removal of soft-deleted rows (a retention job) is not designed yet.</div>
+</div>
+
 <!-- ======================================================= -->
 <h2 id="refine">6. Refinement</h2>
 
@@ -377,6 +394,7 @@ Version</code></pre>
     <tr><td>App start</td><td>Load selects, chips, limits and the nav count</td><td><code>GET /options</code>, <code>GET /prompts?limit=1</code> (for <code>total</code>)</td></tr>
     <tr><td>Nav rail / Library</td><td>New prompt</td><td><code>POST /prompts</code></td></tr>
     <tr><td>Library</td><td>Show, search, filter by task</td><td><code>GET /prompts?q=&amp;task_type=</code> (search debounced)</td></tr>
+    <tr><td>Library</td><td>Delete a row (after confirming)</td><td><code>DELETE /prompts/{id}</code>, then refresh the list and nav count</td></tr>
     <tr><td>Library</td><td>Open a row</td><td><code>GET /prompts/{id}</code>, <code>GET /prompts/{id}/versions</code></td></tr>
     <tr><td>Workbench top bar</td><td>Edit the title</td><td><code>PATCH /prompts/{id}</code></td></tr>
     <tr><td>Studio pane</td><td>Change task type, target model or strategies; type the draft</td><td><code>PATCH /prompts/{id}</code></td></tr>
@@ -408,7 +426,7 @@ Version</code></pre>
 <ol>
   <li><strong>Users and auth.</strong> The design has no sign-in. If prompts are per user, every endpoint is scoped to the caller and needs authentication. Which method?</li>
   <li><strong>Storage.</strong> Prompts, versions and files need a database and file storage. Today the backend has neither. This needs the database-developer's schema work.</li>
-  <li><strong>Deleting and archiving prompts.</strong> The design has no delete action. Should <code>DELETE /prompts/{id}</code> exist (soft delete)?</li>
+  <li><strong>Retention of deleted prompts.</strong> <code>DELETE /prompts/{id}</code> soft-deletes. How long are deleted prompts kept before they are removed for good, and is an undo or restore wanted?</li>
   <li><strong>Target model list.</strong> Should <code>target_models</code> stay a curated list, and do they need ids separate from display names (for example <code>gpt-4o</code> vs "GPT-4o")?</li>
   <li><strong>File text in refinement.</strong> Should the file text go into the refiner's context in full, up to a size limit, or should only the file names be referenced as <code>{{file}}</code> placeholders, as the mockup's output does?</li>
 </ol>

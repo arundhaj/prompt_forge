@@ -4,6 +4,7 @@ from datetime import datetime
 from sqlalchemy import CheckConstraint, ForeignKey, Index, Text, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.types import DateTime
 
 from api.models.base import Base, CreatedAtMixin
@@ -50,3 +51,8 @@ class Prompt(CreatedAtMixin, Base):
     refine_token: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+def not_deleted() -> ColumnElement[bool]:
+    """Filter for live prompts. Add it to every prompt query: `select(Prompt).where(not_deleted())`."""
+    return Prompt.deleted_at.is_(None)

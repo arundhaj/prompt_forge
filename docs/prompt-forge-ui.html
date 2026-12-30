@@ -18,7 +18,7 @@
   --md-tertiary-container:#FED7F9; --md-on-tertiary-container:#2B122B;
   --md-surface:#F8F9FC; --md-sc-lowest:#FFFFFF; --md-sc-low:#F2F4F8; --md-sc:#ECEEF4; --md-sc-high:#E6E8EE; --md-sc-highest:#E0E2E9;
   --md-on-surface:#1A1C22; --md-on-surface-variant:#444752; --md-outline:#747783; --md-outline-variant:#C4C6D2;
-  --md-error:#BA1A1A; --md-error-container:#FFDAD6; --md-on-error-container:#410002;
+  --md-error:#BA1A1A; --md-on-error:#FFFFFF; --md-error-container:#FFDAD6; --md-on-error-container:#410002;
   --md-success-container:#D4F5DC; --md-on-success-container:#073818;
   --md-warning-container:#FEF0C7; --md-on-warning-container:#5C3D00;
   --md-scrim:rgba(15,18,28,.36); --md-inverse-surface:#2F3036; --md-inverse-on-surface:#F1F0F7;
@@ -29,7 +29,7 @@
   --md-tertiary-container:#5A3D58; --md-on-tertiary-container:#FED7F9;
   --md-surface:#111318; --md-sc-lowest:#0C0E13; --md-sc-low:#191B22; --md-sc:#1D2027; --md-sc-high:#282B33; --md-sc-highest:#33363F;
   --md-on-surface:#E3E4EC; --md-on-surface-variant:#C4C6D2; --md-outline:#8E909C; --md-outline-variant:#444752;
-  --md-error:#FFB4AB; --md-error-container:#690005; --md-on-error-container:#FFDAD6;
+  --md-error:#FFB4AB; --md-on-error:#690005; --md-error-container:#690005; --md-on-error-container:#FFDAD6;
   --md-success-container:#143D22; --md-on-success-container:#B7F0C5;
   --md-warning-container:#4D3500; --md-on-warning-container:#FFE08A;
   --md-scrim:rgba(0,0,0,.56); --md-inverse-surface:#E3E4EC; --md-inverse-on-surface:#2F3036;
@@ -293,6 +293,10 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 .meta-chip.task{background:var(--md-secondary-container);color:var(--md-on-secondary-container)}
 .lib-open{color:var(--md-primary);font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;background:none;border:none;cursor:pointer;padding:6px 8px;border-radius:8px}
 .lib-open:hover{background:var(--md-sc)}
+.lib-actions{display:flex;align-items:center;gap:2px;white-space:nowrap}
+.lib-del{width:32px;height:32px}
+.lib-del .ms{font-size:20px}
+.lib-del:hover:not(:disabled){background:var(--md-error-container);color:var(--md-on-error-container)}
 .settings-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px;border-radius:16px;background:var(--md-sc-lowest);border:1px solid var(--md-outline-variant)}
 .switch{width:52px;height:32px;border-radius:999px;border:2px solid var(--md-outline);background:var(--md-sc-highest);position:relative;cursor:pointer;flex-shrink:0}
 .switch::after{content:"";position:absolute;top:6px;left:6px;width:16px;height:16px;border-radius:50%;background:var(--md-outline);transition:all .15s}
@@ -308,6 +312,8 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 .dialog-title{font-size:20px;font-weight:600}
 .dialog-sub{font-size:13.5px;color:var(--md-on-surface-variant)}
 .dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+.m3-btn-error{background:var(--md-error);color:var(--md-on-error)}
+.m3-btn-error:hover:not(:disabled){filter:brightness(1.08)}
 .m3-snackbar{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--md-inverse-surface);color:var(--md-inverse-on-surface);padding:12px 20px;border-radius:12px;font-size:13.5px;font-weight:500;display:flex;align-items:center;gap:10px;z-index:200;opacity:0;pointer-events:none;transition:transform .22s ease,opacity .22s ease;max-width:calc(100vw - 32px)}
 .m3-snackbar.show{transform:translateX(-50%) translateY(0);opacity:1}
 
@@ -550,6 +556,15 @@ button,input,select,textarea{font-family:inherit;color:inherit}
     <div class="dialog-sub">Record the current artifact as a new version, with a short note so it is easy to find later.</div>
     <div class="m3-field"><label class="m3-field-label" for="saveNote">Note (optional)</label><input type="text" id="saveNote" class="m3-input" maxlength="120" placeholder="e.g. Ready for production" /></div>
     <div class="dialog-actions"><button class="m3-btn m3-btn-text" type="button" id="saveCancel">Cancel</button><button class="m3-btn m3-btn-filled" type="button" id="saveConfirm">Save version</button></div>
+  </div>
+</div>
+
+<!-- Delete prompt dialog -->
+<div class="scrim" id="delScrim">
+  <div class="m3-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delTitle" aria-describedby="delBody">
+    <div class="dialog-title" id="delTitle">Delete prompt?</div>
+    <div class="dialog-sub" id="delBody"></div>
+    <div class="dialog-actions"><button class="m3-btn m3-btn-text" type="button" id="delCancel">Cancel</button><button class="m3-btn m3-btn-error" type="button" id="delConfirm">Delete</button></div>
   </div>
 </div>
 
@@ -1013,7 +1028,8 @@ function renderLibrary() {
   el.libTask.innerHTML = ["All", ...TASKS].map(t => `<option ${t === ui.libTask ? "selected" : ""}>${t}</option>`).join("");
   const list = prompts.filter(p => (ui.libTask === "All" || p.task === ui.libTask) &&
     (!q || [p.title, p.task, p.model, p.draft, p.content].join("\n").toLowerCase().includes(q))).sort((a, b) => b.updated - a.updated);
-  el.libCount.textContent = list.length === prompts.length ? `${list.length} prompts, most recently updated first` : `${list.length} of ${prompts.length} prompts match`;
+  el.libCount.textContent = list.length === prompts.length ? prompts.length ? `${list.length} prompts, most recently updated first` : "No prompts" : `${list.length} of ${prompts.length} prompts match`;
+  if (!prompts.length) { el.libList.innerHTML = `<tr><td colspan="6"><div class="empty-state"><span class="ms" aria-hidden="true">folder_off</span><strong>No prompts yet</strong>Use New prompt to create one.</div></td></tr>`; return; }
   if (!list.length) { el.libList.innerHTML = `<tr><td colspan="6"><div class="empty-state"><span class="ms" aria-hidden="true">search_off</span><strong>No prompts found</strong>Try a different search or clear the task filter.</div></td></tr>`; return; }
   el.libList.innerHTML = list.map(p => {
     const snip = (p.versions.length ? p.content : p.draft).replace(/\s+/g, " ").slice(0, 200);
@@ -1025,7 +1041,7 @@ function renderLibrary() {
       <td><span class="meta-chip">${esc(p.model)}</span></td>
       <td class="num">${n} ${n === 1 ? "version" : "versions"}</td>
       <td class="when">${ago(p.updated)}</td>
-      <td><button class="lib-open" type="button" data-open="${p.id}" aria-label="Open ${esc(p.title)}"><span>Open</span><span class="ms" aria-hidden="true">arrow_forward</span></button></td></tr>`;
+      <td><div class="lib-actions"><button class="lib-open" type="button" data-open="${p.id}" aria-label="Open ${esc(p.title)}"><span>Open</span><span class="ms" aria-hidden="true">arrow_forward</span></button><button class="m3-icon-btn lib-del" type="button" data-del="${p.id}" aria-label="Delete ${esc(p.title)}" title="Delete prompt"><span class="ms" aria-hidden="true">delete</span></button></div></td></tr>`;
   }).join("");
 }
 
@@ -1033,6 +1049,7 @@ function renderLibrary() {
    ACTIONS
    ========================================================================== */
 function go(view) {
+  if (view === "workbench" && !active()) { if (prompts.length) openPrompt(prompts.slice().sort((a, b) => b.updated - a.updated)[0].id); else newPrompt(); return; }
   if (ui.view === "workbench" && view !== "workbench") { const p = active(); if (p) flush(p); }
   ui.view = view; closeNav();
   if (view === "library") renderLibrary();
@@ -1060,6 +1077,28 @@ let lastFocus = null;
 function openNav() { el.nav.classList.add("open"); el.navScrim.classList.add("open"); el.menuBtn.setAttribute("aria-expanded", "true"); lastFocus = document.activeElement; el.nav.querySelector(".m3-fab").focus(); }
 function closeNav() { if (!el.nav.classList.contains("open")) return; el.nav.classList.remove("open"); el.navScrim.classList.remove("open"); el.menuBtn.setAttribute("aria-expanded", "false"); }
 function openSaveDialog() { el.saveNote.value = ""; el.saveScrim.classList.add("open"); lastFocus = document.activeElement; el.saveNote.focus(); }
+let delId = null, delTrigger = null;
+function openDelDialog(id, trigger) {
+  const p = prompts.find(x => x.id === id); if (!p) return;
+  delId = id; delTrigger = trigger;
+  $("#delBody").textContent = `"${p.title}" will be deleted, along with its ${p.versions.length} ${p.versions.length === 1 ? "version" : "versions"} and ${p.files.length} context ${p.files.length === 1 ? "file" : "files"}. This can't be undone.`;
+  $("#delScrim").classList.add("open"); $("#delCancel").focus();
+}
+function closeDelDialog(restoreFocus = true) {
+  $("#delScrim").classList.remove("open");
+  const t = delTrigger; delId = null; delTrigger = null;
+  if (!restoreFocus) return;
+  if (t && t.isConnected) t.focus(); else { const b = el.libList.querySelector(".lib-del"); (b || el.libSearch).focus(); }
+}
+function confirmDelete() {
+  const i = prompts.findIndex(p => p.id === delId); if (i < 0) { closeDelDialog(); return; }
+  prompts.splice(i, 1);
+  if (ui.activeId === delId) ui.activeId = null; /* Workbench re-opens the most recent prompt, or a fresh one, on next visit */
+  closeDelDialog(false);
+  renderAll(); renderLibrary();
+  const b = el.libList.querySelector(".lib-del"); (b || el.libSearch).focus();
+  snack("Prompt deleted");
+}
 function closeSaveDialog() { el.saveScrim.classList.remove("open"); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
 
 function copyText(t) {
@@ -1091,8 +1130,9 @@ function addFiles(list) {
    ========================================================================== */
 $("#newBtn").addEventListener("click", () => newPrompt());
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-nav],[data-action],[data-open]"); if (!t) return;
-  if (t.dataset.nav) go(t.dataset.nav);
+  const t = e.target.closest("[data-nav],[data-action],[data-open],[data-del]"); if (!t) return;
+  if (t.dataset.del) { e.stopPropagation(); openDelDialog(t.dataset.del, t); }
+  else if (t.dataset.nav) go(t.dataset.nav);
   else if (t.dataset.action === "new") newPrompt();
   else if (t.dataset.open) openPrompt(t.dataset.open);
 });
@@ -1196,9 +1236,13 @@ el.mobileTabs.addEventListener("click", e => { const b = e.target.closest(".mobi
 /* Library filters */
 el.libSearch.addEventListener("input", e => { ui.libQuery = e.target.value; renderLibrary(); });
 el.libTask.addEventListener("change", e => { ui.libTask = e.target.value; renderLibrary(); });
+$("#delCancel").addEventListener("click", () => closeDelDialog());
+$("#delConfirm").addEventListener("click", confirmDelete);
+$("#delScrim").addEventListener("click", e => { if (e.target === e.currentTarget) closeDelDialog(); });
 /* Global keys */
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
+  if ($("#delScrim").classList.contains("open")) { closeDelDialog(); return; }
   if (el.saveScrim.classList.contains("open")) closeSaveDialog();
   else if (el.dlMenu.classList.contains("open")) closeMenu(true);
   else if (el.nav.classList.contains("open")) { closeNav(); el.menuBtn.focus(); }
@@ -1207,7 +1251,7 @@ document.addEventListener("keydown", e => {
 /* Focus trap for dialog and mobile drawer */
 document.addEventListener("keydown", e => {
   if (e.key !== "Tab") return;
-  const box = el.saveScrim.classList.contains("open") ? el.saveScrim : el.nav.classList.contains("open") ? el.nav : null; if (!box) return;
+  const box = $("#delScrim").classList.contains("open") ? $("#delScrim") : el.saveScrim.classList.contains("open") ? el.saveScrim : el.nav.classList.contains("open") ? el.nav : null; if (!box) return;
   const f = Array.from(box.querySelectorAll("button:not(:disabled),input,select")).filter(x => x.offsetParent !== null);
   if (!f.length) return; const first = f[0], last = f[f.length - 1];
   if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
