@@ -17,6 +17,7 @@ import Typography from '@mui/material/Typography'
 import { useState } from 'react'
 import { monoFontFamily } from '../theme/theme.ts'
 import { useNotify } from '../notify/NotifyContext.ts'
+import { MarkdownPreview } from './MarkdownPreview.tsx'
 import type { Busy } from './useWorkbench.ts'
 
 interface Props {
@@ -111,9 +112,13 @@ export function ArtifactPane({ output, busy, onChange }: Props) {
             <Box
               tabIndex={0}
               aria-label="Artifact preview"
-              sx={{ flex: 1, overflow: 'auto', whiteSpace: 'pre-wrap', fontFamily: monoFontFamily, fontSize: 13, p: 1.5 }}
+              sx={{ flex: 1, overflow: 'auto', p: 1.5 }}
             >
-              {output || <Typography color="text.secondary">Nothing to preview yet.</Typography>}
+              {output.trim() ? (
+                <MarkdownPreview>{output}</MarkdownPreview>
+              ) : (
+                <Typography color="text.secondary">Nothing to preview yet.</Typography>
+              )}
             </Box>
           )}
         </Box>
