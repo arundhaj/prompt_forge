@@ -7,7 +7,7 @@ import type { PromptForm } from './form.ts'
 import type { Busy } from './useWorkbench.ts'
 import { ConfigurationSection } from './ConfigurationSection.tsx'
 import { ContextFilesPlaceholder } from './ContextFilesPlaceholder.tsx'
-import { DraftField } from './DraftField.tsx'
+import { InstructionField } from './InstructionField.tsx'
 import { StrategyChips } from './StrategyChips.tsx'
 
 interface Props {
@@ -16,7 +16,7 @@ interface Props {
   /** True once a version exists: the textarea then takes a revision instruction. */
   revising: boolean
   instruction: string
-  draftError: string | null
+  instructionError: string | null
   onInstruction: (value: string) => void
   onChange: <K extends keyof PromptForm>(field: K, value: PromptForm[K]) => void
   onRefine: () => void
@@ -24,7 +24,7 @@ interface Props {
 
 const refineLabel: Record<Busy, string> = { idle: 'Refine', saving: 'Saving…', refining: 'Refining…' }
 
-export function StudioPane({ form, busy, revising, instruction, draftError, onInstruction, onChange, onRefine }: Props) {
+export function StudioPane({ form, busy, revising, instruction, instructionError, onInstruction, onChange, onRefine }: Props) {
   const options = useOptions()
   const working = busy !== 'idle'
 
@@ -60,14 +60,13 @@ export function StudioPane({ form, busy, revising, instruction, draftError, onIn
           disabled={working}
           onChange={(v) => onChange('strategies', v)}
         />
-        <DraftField
+        <InstructionField
           revising={revising}
-          value={revising ? instruction : form.draft}
-          originalDraft={form.draft}
-          maxChars={revising ? options.limits.max_instruction_chars : options.limits.max_draft_chars}
-          error={draftError}
+          value={instruction}
+          maxChars={options.limits.max_instruction_chars}
+          error={instructionError}
           disabled={working}
-          onChange={(v) => (revising ? onInstruction(v) : onChange('draft', v))}
+          onChange={onInstruction}
         />
         <ContextFilesPlaceholder />
       </Box>

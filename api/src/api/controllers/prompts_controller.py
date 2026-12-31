@@ -3,13 +3,12 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, field_validator, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api import limits
 from api.db import get_session
 from api.services.prompts_service import (
-    DraftFixedError,
     InvalidCursorError,
     InvalidPromptInputError,
     PromptNotFoundError,
@@ -54,10 +53,9 @@ class VersionOut(BaseModel):
 class PromptOut(BaseModel):
     id: uuid.UUID
     title: str
-    task_type: OptionRef
-    target_model: OptionRef
+    task_type: OptionRef | None
+    target_model: OptionRef | None
     strategies: list[OptionRef]
-    draft: str
     files: list[ContextFileOut]
     latest_version: VersionOut | None
     version_count: int
@@ -68,8 +66,8 @@ class PromptOut(BaseModel):
 class PromptSummaryOut(BaseModel):
     id: uuid.UUID
     title: str
-    task_type: OptionRef
-    target_model: OptionRef
+    task_type: OptionRef | None
+    target_model: OptionRef | None
     version_count: int
     snippet: str
     updated_at: datetime
@@ -100,10 +98,7 @@ class PromptCreate(BaseModel):
     """Every field is optional; null or missing means "use the default"."""
 
     title: str | None = None
-    task_type: str | None = None
-    target_model: str | None = None
     strategies: list[str] | None = None
-    draft: str | None = Field(default=None, max_length=limits.MAX_DRAFT_CHARS)
 
     _title = field_validator("title")(_clean_title)
     _strategies = field_validator("strategies")(_unique)
@@ -151,7 +146,9 @@ _ERRORS: dict[int | str, dict[str, Any]] = {
 async def list_prompts(
     service: Service,
     q: Annotated[str | None, Query(max_length=200, description="Case-insensitive substring search")] = None,
-    task_type: Annotated[str | None, Query(description="Task type code; omit for all")] = None,
+    task_type: Annotated[
+        str | None, Query(description="Task type code of the latest version; omit for all")
+    ] = None,
     sort: Literal["-updated_at"] = "-updated_at",
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     cursor: Annotated[str | None, Query(description="Opaque; the previous page's next_cursor")] = None,
@@ -195,19 +192,13 @@ async def get_prompt(prompt_id: uuid.UUID, service: Service) -> Any:
     "/prompts/{prompt_id}",
     response_model=PromptOut,
     summary="Partially update a prompt",
-    responses={**_ERRORS, 409: {"model": ErrorResponse, "description": "Draft is fixed, or a refine is running"}},
+    responses=_ERRORS,
 )
 async def update_prompt(prompt_id: uuid.UUID, body: PromptUpdate, service: Service) -> Any:
     try:
         return await service.update_prompt(prompt_id, body.model_dump(exclude_unset=True))
     except PromptNotFoundError:
         raise _not_found() from None
-    except DraftFixedError:
-        raise HTTPException(status.HTTP_409_CONFLICT, "The draft is fixed after the first version") from None
-    except RefineInProgressError:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "A refinement is in progress for this prompt"
-        ) from None
     except InvalidPromptInputError as exc:
         raise _unprocessable(exc.errors) from None
 

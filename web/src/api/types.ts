@@ -19,7 +19,6 @@ export interface OptionsResponse {
     strategies: string[]
   }
   limits: {
-    max_draft_chars: number
     max_instruction_chars: number
     max_title_chars: number
     max_note_chars: number
@@ -54,10 +53,10 @@ export interface PromptVersion {
 export interface Prompt {
   id: string
   title: string
-  task_type: OptionItem
-  target_model: OptionItem
+  /** The latest version's values; null until the first refine. */
+  task_type: OptionItem | null
+  target_model: OptionItem | null
   strategies: OptionItem[]
-  draft: string
   files: ContextFile[]
   latest_version: PromptVersion | null
   version_count: number
@@ -68,8 +67,8 @@ export interface Prompt {
 export interface PromptSummary {
   id: string
   title: string
-  task_type: OptionItem
-  target_model: OptionItem
+  task_type: OptionItem | null
+  target_model: OptionItem | null
   version_count: number
   snippet: string
   updated_at: string
@@ -83,10 +82,7 @@ export interface PromptList {
 
 export interface PromptCreate {
   title?: string
-  task_type?: string
-  target_model?: string
   strategies?: string[]
-  draft?: string
 }
 
 /** Partial update: omitted fields stay unchanged; null is rejected by the API. */
@@ -99,12 +95,14 @@ export interface ListPromptsParams {
   cursor?: string
 }
 
-/** Body of POST /prompts/{id}/refine; `instruction` is required when mode is 'instruction'. */
+/** Body of POST /prompts/{id}/refine. Without versions the prompt is generated from `instruction`; with versions it is revised. */
 export interface RefineRequest {
-  mode: 'draft' | 'instruction'
-  instruction?: string
-  /** Latest version number the client has seen; the API answers 409 if it is no longer the latest. */
-  base_version?: number
-  /** Instruction mode: the refined prompt text to revise (the edited output currently shown). */
+  instruction: string
+  /** Option codes chosen for this refine; the API falls back to the latest version, then the defaults. */
+  task_type?: string | null
+  target_model?: string | null
+  /** Refined prompt text to revise (the output currently shown); sent only when versions exist. */
   current_prompt?: string | null
+  /** Latest version number the client has seen; the API answers 409 if it is no longer the latest. */
+  base_version?: number | null
 }

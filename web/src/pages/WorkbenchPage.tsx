@@ -82,7 +82,7 @@ export function WorkbenchPage() {
           busy={wb.busy}
           revising={wb.versionCount > 0}
           instruction={wb.instruction}
-          draftError={wb.draftError}
+          instructionError={wb.instructionError}
           onInstruction={wb.setInstruction}
           onChange={wb.update}
           onRefine={refine}

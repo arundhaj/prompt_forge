@@ -7,6 +7,7 @@ from typing import Any
 
 from sqlalchemy import delete, func, insert, or_, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from api import limits
 from api.models import (
@@ -29,10 +30,6 @@ class PromptNotFoundError(Exception):
 
 class RefineInProgressError(Exception):
     """A refine lease is active for the prompt."""
-
-
-class DraftFixedError(Exception):
-    """The draft can no longer change because the prompt has a version."""
 
 
 class InvalidCursorError(ValueError):
@@ -80,10 +77,9 @@ class VersionData:
 class PromptDetail:
     id: uuid.UUID
     title: str
-    task_type: OptionRef
-    target_model: OptionRef
+    task_type: OptionRef | None  # the latest version's; None until the first version
+    target_model: OptionRef | None
     strategies: list[OptionRef]
-    draft: str
     files: list[FileInfo]
     latest_version: VersionData | None
     version_count: int
@@ -95,8 +91,8 @@ class PromptDetail:
 class PromptSummaryData:
     id: uuid.UUID
     title: str
-    task_type: OptionRef
-    target_model: OptionRef
+    task_type: OptionRef | None  # the latest version's; None until the first version
+    target_model: OptionRef | None
     version_count: int
     snippet: str
     updated_at: datetime
@@ -160,12 +156,6 @@ def escape_like(term: str) -> str:
     return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
-def build_search_text(title: str, task_label: str, model_label: str, draft: str, latest_content: str | None) -> str:
-    """The single definition of prompts.search_text: lower-cased, trigram-indexed in the database."""
-    parts = [title, task_label, model_label, draft, latest_content or ""]
-    return "\n".join(parts).lower()
-
-
 # --- service ------------------------------------------------------------------------------
 
 
@@ -179,35 +169,52 @@ class PromptsService:
         self, *, q: str | None, task_type: str | None, limit: int, cursor: tuple[datetime, uuid.UUID] | None
     ) -> PromptPage:
         conditions = [not_deleted()]
+        # The task filter applies to the latest version, so a prompt without versions never matches.
+        latest_join = (PromptVersion.prompt_id == Prompt.id) & (PromptVersion.n == Prompt.version_count)
         if task_type:
-            conditions.append(Prompt.task_type == task_type)
+            conditions.append(PromptVersion.task_type == task_type)
         if q and q.strip():
-            conditions.append(Prompt.search_text.ilike(f"%{escape_like(q.strip())}%", escape="\\"))
+            pattern = f"%{escape_like(q.strip())}%"
+            # Title, or the latest version's content, or any version's instruction (trigram GIN indexes).
+            # Aliased: the page query already joins prompt_versions (latest version) for the snippet.
+            # Uncorrelated `id IN (subquery)`: under an OR a correlated EXISTS stays a per-row SubPlan that
+            # cannot use the GIN indexes, while an uncorrelated IN becomes a hashed SubPlan run once.
+            vi = aliased(PromptVersion)
+            vc = aliased(PromptVersion)
+            pc = aliased(Prompt)  # aliased so the subquery does not correlate to the outer prompts
+            by_instruction = select(vi.prompt_id).where(vi.instruction.ilike(pattern, escape="\\"))
+            by_content = (
+                select(vc.prompt_id)
+                .join(pc, (pc.id == vc.prompt_id) & (vc.n == pc.version_count))
+                .where(vc.content.ilike(pattern, escape="\\"))
+            )
+            in_versions = Prompt.id.in_(by_instruction.union(by_content))
+            conditions.append(or_(Prompt.title.ilike(pattern, escape="\\"), in_versions))
 
-        total = await self._session.scalar(select(func.count()).select_from(Prompt).where(*conditions)) or 0
+        count_stmt = select(func.count()).select_from(Prompt).where(*conditions)
+        if task_type:
+            count_stmt = select(func.count()).select_from(Prompt).join(PromptVersion, latest_join).where(*conditions)
+        total = await self._session.scalar(count_stmt) or 0
 
         page_conditions = list(conditions)
         if cursor is not None:
             page_conditions.append(tuple_(Prompt.updated_at, Prompt.id) < tuple_(cursor[0], cursor[1]))
-        snippet = func.substr(func.coalesce(PromptVersion.content, Prompt.draft), 1, SNIPPET_CHARS)
+        snippet = func.substr(func.coalesce(PromptVersion.content, ""), 1, SNIPPET_CHARS)
         stmt = (
             select(
                 Prompt.id,
                 Prompt.title,
-                Prompt.task_type,
+                PromptVersion.task_type,
                 TaskType.label.label("task_label"),
-                Prompt.target_model,
+                PromptVersion.target_model,
                 TargetModel.label.label("model_label"),
                 Prompt.version_count,
                 Prompt.updated_at,
                 snippet.label("snippet"),
             )
-            .join(TaskType, TaskType.code == Prompt.task_type)
-            .join(TargetModel, TargetModel.code == Prompt.target_model)
-            .outerjoin(
-                PromptVersion,
-                (PromptVersion.prompt_id == Prompt.id) & (PromptVersion.n == Prompt.version_count),
-            )
+            .outerjoin(PromptVersion, latest_join)
+            .outerjoin(TaskType, TaskType.code == PromptVersion.task_type)
+            .outerjoin(TargetModel, TargetModel.code == PromptVersion.target_model)
             .where(*page_conditions)
             .order_by(Prompt.updated_at.desc(), Prompt.id.desc())
             .limit(limit + 1)
@@ -218,8 +225,8 @@ class PromptsService:
             PromptSummaryData(
                 id=r.id,
                 title=r.title,
-                task_type=OptionRef(r.task_type, r.task_label),
-                target_model=OptionRef(r.target_model, r.model_label),
+                task_type=OptionRef(r.task_type, r.task_label) if r.task_type else None,
+                target_model=OptionRef(r.target_model, r.model_label) if r.target_model else None,
                 version_count=r.version_count,
                 snippet=r.snippet,
                 updated_at=r.updated_at,
@@ -237,44 +244,16 @@ class PromptsService:
 
     # Writes
 
-    async def create_prompt(
-        self,
-        *,
-        title: str | None,
-        task_type: str | None,
-        target_model: str | None,
-        strategies: list[str] | None,
-        draft: str | None,
-    ) -> PromptDetail:
+    async def create_prompt(self, *, title: str | None, strategies: list[str] | None) -> PromptDetail:
         maps = await self.option_maps()
-        errors: list[tuple[str, str]] = []
-        if task_type is None:
-            task_type = maps.default("task_types")
-            if task_type is None:
-                errors.append(("task_type", "No default task type is configured"))
-        if target_model is None:
-            target_model = maps.default("target_models")
-            if target_model is None:
-                errors.append(("target_model", "No default target model is configured"))
         if strategies is None:
             strategies = [c for c, o in maps.strategies.items() if o.is_default and o.is_active]
-        errors += self._validate_codes(maps, task_type, target_model, strategies)
+        errors = self._validate_codes(maps, None, None, strategies)
         if errors:
             raise InvalidPromptInputError(errors)
-        assert task_type is not None and target_model is not None
 
         title = title or limits.DEFAULT_TITLE
-        draft = draft or ""
-        search_text = build_search_text(
-            title, maps.task_types[task_type].label, maps.target_models[target_model].label, draft, None
-        )
-        new_id = await self._session.scalar(
-            insert(Prompt)
-            .values(
-                title=title, task_type=task_type, target_model=target_model, draft=draft, search_text=search_text
-            )
-            .returning(Prompt.id)
-        )
+        new_id = await self._session.scalar(insert(Prompt).values(title=title).returning(Prompt.id))
         if strategies:
             await self._session.execute(
                 insert(PromptStrategy), [{"prompt_id": new_id, "strategy": s} for s in strategies]
@@ -285,8 +264,9 @@ class PromptsService:
     async def update_prompt(self, prompt_id: uuid.UUID, changes: dict[str, Any]) -> PromptDetail:
         """Apply only the keys present in `changes` (the request's exclude_unset dict).
 
-        The row is locked first so refine cannot interleave and two requests replacing the
-        strategy set cannot both insert the same (prompt_id, strategy) row.
+        The row is locked first so two requests replacing the strategy set cannot both insert
+        the same (prompt_id, strategy) row. A running refine does not block this: it snapshots
+        the strategies before calling the model, so an edit only affects the next refine.
         """
         try:
             await self._apply_update(prompt_id, changes)
@@ -298,15 +278,7 @@ class PromptsService:
     async def _apply_update(self, prompt_id: uuid.UUID, changes: dict[str, Any]) -> None:
         row = (
             await self._session.execute(
-                select(
-                    Prompt.title,
-                    Prompt.task_type,
-                    Prompt.target_model,
-                    Prompt.draft,
-                    Prompt.version_count,
-                    Prompt.refine_started_at,
-                    func.now().label("now"),
-                )
+                select(Prompt.title)
                 .where(Prompt.id == prompt_id, not_deleted())
                 .with_for_update()
             )
@@ -314,22 +286,14 @@ class PromptsService:
         if row is None:
             raise PromptNotFoundError(str(prompt_id))
 
-        if "draft" in changes and changes["draft"] != row.draft:
-            if row.version_count > 0:
-                raise DraftFixedError(str(prompt_id))
-            if row.refine_started_at is not None and row.refine_started_at > row.now - limits.REFINE_LEASE_TIMEOUT:
-                raise RefineInProgressError(str(prompt_id))
-
         maps = await self.option_maps()
-        errors = self._validate_codes(
-            maps, changes.get("task_type"), changes.get("target_model"), changes.get("strategies")
-        )
+        errors = self._validate_codes(maps, None, None, changes.get("strategies"))
         if errors:
             raise InvalidPromptInputError(errors)
 
         values: dict[str, Any] = {
             key: changes[key]
-            for key in ("title", "task_type", "target_model", "draft")
+            for key in ("title",)
             if key in changes and changes[key] != getattr(row, key)
         }
 
@@ -353,20 +317,6 @@ class PromptsService:
                         [{"prompt_id": prompt_id, "strategy": s} for s in sorted(wanted - current)],
                     )
 
-        if values:
-            latest_content = await self._session.scalar(
-                select(PromptVersion.content).where(
-                    PromptVersion.prompt_id == prompt_id, PromptVersion.n == row.version_count
-                )
-            )
-            merged = {k: values.get(k, getattr(row, k)) for k in ("title", "task_type", "target_model", "draft")}
-            values["search_text"] = build_search_text(
-                merged["title"],
-                maps.task_types[merged["task_type"]].label,
-                maps.target_models[merged["target_model"]].label,
-                merged["draft"],
-                latest_content,
-            )
         if values or strategies_changed:
             values["updated_at"] = func.now()
             await self._session.execute(update(Prompt).where(Prompt.id == prompt_id).values(**values))
@@ -436,9 +386,6 @@ class PromptsService:
                 select(
                     Prompt.id,
                     Prompt.title,
-                    Prompt.task_type,
-                    Prompt.target_model,
-                    Prompt.draft,
                     Prompt.version_count,
                     Prompt.created_at,
                     Prompt.updated_at,
@@ -496,10 +443,9 @@ class PromptsService:
         return PromptDetail(
             id=row.id,
             title=row.title,
-            task_type=maps.ref("task_types", row.task_type),
-            target_model=maps.ref("target_models", row.target_model),
+            task_type=latest.task_type if latest else None,
+            target_model=latest.target_model if latest else None,
             strategies=maps.strategy_refs(strategy_codes),
-            draft=row.draft,
             files=files,
             latest_version=latest,
             version_count=row.version_count,

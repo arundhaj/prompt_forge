@@ -100,7 +100,7 @@ export function ArtifactPane({ output, busy, onChange }: Props) {
               fullWidth
               value={output}
               onChange={(e) => onChange(e.target.value)}
-              placeholder="Your refined prompt appears here. Add a draft and press Refine, or type directly."
+              placeholder="Your refined prompt appears here. Describe your prompt and press Refine, or type directly."
               slotProps={{
                 htmlInput: { 'aria-label': 'Prompt artifact (live editable)', spellCheck: false },
                 input: { sx: { alignItems: 'flex-start', height: '100%', overflow: 'auto', fontFamily: monoFontFamily, fontSize: 13 } },

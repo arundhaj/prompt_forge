@@ -6,7 +6,7 @@ searchable library.
 
 ## Features
 
-- **Workbench**: write and edit a prompt draft, then refine it with an AI agent
+- **Workbench**: describe what a prompt should do, then refine it with an AI agent
   (Google ADK + Gemini).
 - **Library**: browse, search and filter saved prompts by task type.
 - **Settings**: switch between light and dark themes.
@@ -66,9 +66,9 @@ npm run dev                 # Vite dev server; /api is proxied to the backend
 | GET    | `/prompts`        | List and search prompts                  |
 | POST   | `/prompts`        | Create a prompt                          |
 | GET    | `/prompts/{id}`   | Get one prompt                           |
-| PATCH  | `/prompts/{id}`   | Update a prompt                          |
+| PATCH  | `/prompts/{id}`   | Update a prompt's title and strategies   |
 | DELETE | `/prompts/{id}`   | Delete a prompt                          |
-| POST   | `/refine_prompt`  | Refine prompt text with the AI agent     |
+| POST   | `/prompts/{id}/refine` | Refine a prompt and save a new version |
 
 Interactive API docs are served at `http://127.0.0.1:8000/docs` while the
 backend is running.

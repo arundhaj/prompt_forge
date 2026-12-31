@@ -1,14 +1,14 @@
 import os
 import uuid
 from functools import lru_cache
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api import limits
-from api.controllers.prompts_controller import ErrorResponse, VersionOut
+from api.controllers.prompts_controller import ErrorResponse, VersionOut, _unprocessable
 from api.db import get_session
 from api.llm.prompt_refiner import (
     DEFAULT_MODEL,
@@ -16,10 +16,8 @@ from api.llm.prompt_refiner import (
     PromptRefinementError,
     PromptRefiner,
 )
-from api.services.prompts_service import PromptNotFoundError, RefineInProgressError
+from api.services.prompts_service import InvalidPromptInputError, PromptNotFoundError, RefineInProgressError
 from api.services.refine_service import (
-    EmptyDraftError,
-    NothingToRefineError,
     RefineService,
     SqlRefineStore,
     VersionConflictError,
@@ -29,12 +27,22 @@ router = APIRouter(tags=["prompts"])
 
 
 class RefineRequest(BaseModel):
-    mode: Literal["draft", "instruction"]
-    instruction: str | None = Field(default=None, max_length=limits.MAX_INSTRUCTION_CHARS)
+    instruction: str = Field(
+        max_length=limits.MAX_INSTRUCTION_CHARS,
+        description="First refine: what the prompt should do. Later refines: how to change the current prompt.",
+    )
+    task_type: str | None = Field(
+        default=None,
+        description="Task type code for this refine; omitted or null uses the latest version's, else the default.",
+    )
+    target_model: str | None = Field(
+        default=None,
+        description="Target model code for this refine; omitted or null uses the latest version's, else the default.",
+    )
     current_prompt: str | None = Field(
         default=None,
         max_length=limits.MAX_CONTENT_CHARS,
-        description="Instruction mode: the refined prompt to revise instead of the latest stored version. Ignored in draft mode.",
+        description="The prompt text to revise instead of the latest stored version. Ignored on the first refine.",
     )
     base_version: int | None = Field(
         default=None, ge=0, description="Latest version the client has seen; 409 if it is no longer the latest"
@@ -45,11 +53,12 @@ class RefineRequest(BaseModel):
     def _strip(cls, value: str | None) -> str | None:
         return value.strip() if value is not None else None
 
-    @model_validator(mode="after")
-    def _instruction_required(self) -> "RefineRequest":
-        if self.mode == "instruction" and not self.instruction:
-            raise ValueError("instruction is required when mode is 'instruction'")
-        return self
+    @field_validator("instruction")
+    @classmethod
+    def _not_empty(cls, value: str) -> str:
+        if not value:
+            raise ValueError("instruction must not be empty")
+        return value
 
 
 @lru_cache
@@ -64,13 +73,6 @@ def get_refine_service(
     return RefineService(SqlRefineStore(session), refiner)
 
 
-def _unprocessable(field: str, message: str) -> HTTPException:
-    return HTTPException(
-        status.HTTP_422_UNPROCESSABLE_CONTENT,
-        [{"loc": ["body", field], "msg": message, "type": "value_error"}],
-    )
-
-
 @router.post(
     "/prompts/{prompt_id}/refine",
     response_model=VersionOut,
@@ -79,6 +81,7 @@ def _unprocessable(field: str, message: str) -> HTTPException:
     responses={
         404: {"model": ErrorResponse, "description": "Prompt not found or deleted"},
         409: {"model": ErrorResponse, "description": "A refinement is running, or base_version is not the latest"},
+        422: {"description": "Empty instruction, or an unknown/inactive task_type or target_model, or no default"},
         502: {"model": ErrorResponse, "description": "The model call failed"},
         503: {"model": ErrorResponse, "description": "API key not configured, or database unavailable"},
     },
@@ -91,10 +94,17 @@ async def refine_prompt(
 ) -> Any:
     try:
         version = await service.refine(
-            prompt_id, body.mode, body.instruction, body.base_version, body.current_prompt
+            prompt_id,
+            body.instruction,
+            body.base_version,
+            body.current_prompt,
+            task_type=body.task_type,
+            target_model=body.target_model,
         )
     except PromptNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Prompt not found") from None
+    except InvalidPromptInputError as exc:
+        raise _unprocessable(exc.errors) from None
     except RefineInProgressError:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "A refinement is in progress for this prompt"
@@ -103,10 +113,6 @@ async def refine_prompt(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "base_version is not the latest version of this prompt"
         ) from None
-    except EmptyDraftError:
-        raise _unprocessable("mode", "The draft is empty") from None
-    except NothingToRefineError:
-        raise _unprocessable("mode", "Nothing to re-refine yet") from None
     except MissingApiKeyError:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,

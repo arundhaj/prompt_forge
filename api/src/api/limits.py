@@ -5,7 +5,6 @@ Keep in step with the CHECK constraints in migrations/versions/0001_initial_sche
 
 from datetime import timedelta
 
-MAX_DRAFT_CHARS = 10_000
 MAX_INSTRUCTION_CHARS = 10_000
 MAX_TITLE_CHARS = 80
 MAX_NOTE_CHARS = 120

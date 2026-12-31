@@ -12,6 +12,8 @@ import Typography from '@mui/material/Typography'
 import { Link as RouterLink, useNavigate } from 'react-router'
 import type { PromptSummary } from '../api/types.ts'
 
+const NOT_REFINED = 'Not refined yet'
+
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 interface Props {
@@ -58,8 +60,8 @@ export function PromptsTable({ items, onDelete }: Props) {
                   </Typography>
                 )}
               </TableCell>
-              <TableCell>{p.task_type.label}</TableCell>
-              <TableCell>{p.target_model.label}</TableCell>
+              <TableCell>{p.task_type?.label ?? NOT_REFINED}</TableCell>
+              <TableCell>{p.target_model?.label ?? NOT_REFINED}</TableCell>
               <TableCell align="right">{p.version_count}</TableCell>
               <TableCell sx={{ whiteSpace: 'nowrap' }}>{dateFormat.format(new Date(p.updated_at))}</TableCell>
               <TableCell align="right">

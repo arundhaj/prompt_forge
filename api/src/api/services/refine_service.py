@@ -7,7 +7,7 @@ the version is written, and the lease cleared, in another. A failed call release
 
 import uuid
 from dataclasses import dataclass, replace
-from typing import Literal, Protocol
+from typing import Protocol
 
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,27 +17,45 @@ from api.llm.prompt_refiner import PromptRefinementError, PromptRefiner
 from api.models import ContextFile, Prompt, PromptStrategy, PromptVersion
 from api.models.prompt import not_deleted
 from api.services.prompts_service import (
+    InvalidPromptInputError,
+    OptionMaps,
     PromptNotFoundError,
     RefineInProgressError,
     VersionData,
     PromptsService,
-    build_search_text,
 )
 
-Mode = Literal["draft", "instruction"]
 INSTRUCTION_SUMMARY_CHARS = 110
+
+
+def _inherit(options: dict, code: str | None) -> str | None:
+    """The latest version's code, unless that option has since been retired."""
+    return code if code is not None and code in options and options[code].is_active else None
+
+
+def resolve_settings(
+    maps: OptionMaps,
+    task_type: str | None,
+    target_model: str | None,
+    latest_task: str | None,
+    latest_model: str | None,
+) -> tuple[str, str]:
+    """Pick the codes for a refine: the request's (must be active), else the latest version's, else the default."""
+    errors = PromptsService._validate_codes(maps, task_type, target_model, None)
+    task_type = task_type or _inherit(maps.task_types, latest_task) or maps.default("task_types")
+    target_model = target_model or _inherit(maps.target_models, latest_model) or maps.default("target_models")
+    if task_type is None and not any(f == "task_type" for f, _ in errors):
+        errors.append(("task_type", "No task type given and no default is configured"))
+    if target_model is None and not any(f == "target_model" for f, _ in errors):
+        errors.append(("target_model", "No target model given and no default is configured"))
+    if errors:
+        raise InvalidPromptInputError(errors)
+    assert task_type is not None and target_model is not None
+    return task_type, target_model
 
 
 class VersionConflictError(Exception):
     """base_version is not the prompt's latest version."""
-
-
-class EmptyDraftError(Exception):
-    """mode=draft but the stored draft is blank."""
-
-
-class NothingToRefineError(Exception):
-    """mode=instruction but the prompt has no version yet."""
 
 
 @dataclass(frozen=True)
@@ -48,8 +66,7 @@ class RefineJob:
     token: uuid.UUID
     source: str
     summary: str
-    instruction: str | None
-    draft: str
+    instruction: str
     current_content: str | None
     task_type: str
     target_model: str
@@ -62,7 +79,12 @@ class RefineJob:
 
 class RefineStore(Protocol):
     async def begin(
-        self, prompt_id: uuid.UUID, mode: Mode, instruction: str | None, base_version: int | None
+        self,
+        prompt_id: uuid.UUID,
+        instruction: str,
+        base_version: int | None,
+        task_type: str | None = None,
+        target_model: str | None = None,
     ) -> RefineJob: ...
 
     async def complete(self, job: RefineJob, content: str, refined_with: str) -> VersionData: ...
@@ -78,18 +100,19 @@ class RefineService:
     async def refine(
         self,
         prompt_id: uuid.UUID,
-        mode: Mode,
-        instruction: str | None,
+        instruction: str,
         base_version: int | None,
         current_prompt: str | None = None,
+        task_type: str | None = None,
+        target_model: str | None = None,
     ) -> VersionData:
-        job = await self._store.begin(prompt_id, mode, instruction, base_version)
-        if mode == "instruction" and current_prompt:
-            # The client's text replaces the latest stored version as the thing to revise.
-            job = replace(job, current_content=current_prompt)
+        """First refine generates from `instruction`; later ones revise `current_prompt` (else the latest version)."""
+        job = await self._store.begin(prompt_id, instruction, base_version, task_type, target_model)
+        if job.current_content is not None and current_prompt and current_prompt.strip():
+            # A revision (the prompt has versions): the client's text replaces the latest stored version.
+            job = replace(job, current_content=current_prompt.strip())
         try:
             content = await self._refiner.refine(
-                draft=job.draft,
                 task_type=job.task_label,
                 target_model=job.model_label,
                 strategies=job.strategy_labels,
@@ -111,10 +134,15 @@ class SqlRefineStore:
         self._session = session
 
     async def begin(
-        self, prompt_id: uuid.UUID, mode: Mode, instruction: str | None, base_version: int | None
+        self,
+        prompt_id: uuid.UUID,
+        instruction: str,
+        base_version: int | None,
+        task_type: str | None = None,
+        target_model: str | None = None,
     ) -> RefineJob:
         try:
-            job = await self._begin(prompt_id, mode, instruction, base_version)
+            job = await self._begin(prompt_id, instruction, base_version, task_type, target_model)
         except BaseException:
             await self._session.rollback()
             raise
@@ -122,14 +150,16 @@ class SqlRefineStore:
         return job
 
     async def _begin(
-        self, prompt_id: uuid.UUID, mode: Mode, instruction: str | None, base_version: int | None
+        self,
+        prompt_id: uuid.UUID,
+        instruction: str,
+        base_version: int | None,
+        task_type: str | None,
+        target_model: str | None,
     ) -> RefineJob:
         row = (
             await self._session.execute(
                 select(
-                    Prompt.task_type,
-                    Prompt.target_model,
-                    Prompt.draft,
                     Prompt.version_count,
                     Prompt.refine_started_at,
                     func.now().label("now"),
@@ -146,36 +176,33 @@ class SqlRefineStore:
             raise VersionConflictError(str(prompt_id))
 
         current_content: str | None = None
-        if mode == "draft":
-            if not row.draft.strip():
-                raise EmptyDraftError(str(prompt_id))
-            source = "refined" if row.version_count == 0 else "rerefined"
-            instruction = None
+        latest_task: str | None = None
+        latest_model: str | None = None
+        if row.version_count == 0:
+            source = "refined"
         else:
-            if row.version_count == 0:
-                raise NothingToRefineError(str(prompt_id))
-            current_content = await self._session.scalar(
-                select(PromptVersion.content).where(
-                    PromptVersion.prompt_id == prompt_id, PromptVersion.n == row.version_count
-                )
-            )
             source = "rerefined"
+            latest = (
+                await self._session.execute(
+                    select(PromptVersion.content, PromptVersion.task_type, PromptVersion.target_model).where(
+                        PromptVersion.prompt_id == prompt_id, PromptVersion.n == row.version_count
+                    )
+                )
+            ).one()
+            current_content, latest_task, latest_model = latest.content, latest.task_type, latest.target_model
 
         maps = await PromptsService(self._session).option_maps()
+        task_type, target_model = resolve_settings(maps, task_type, target_model, latest_task, latest_model)
         strategy_codes = list(
             await self._session.scalars(select(PromptStrategy.strategy).where(PromptStrategy.prompt_id == prompt_id))
         )
         strategies = [r.code for r in maps.strategy_refs(strategy_codes)]
-        task_label = maps.task_types[row.task_type].label
-        model_label = maps.target_models[row.target_model].label
-        if mode == "draft":
-            summary = (
-                f"Refined for {model_label} ({task_label})"
-                if source == "refined"
-                else "Re-refined from original draft"
-            )
+        task_label = maps.task_types[task_type].label
+        model_label = maps.target_models[target_model].label
+        if source == "refined":
+            summary = f"Refined for {model_label} ({task_label})"
         else:
-            summary = f"Instruction: {(instruction or '')[:INSTRUCTION_SUMMARY_CHARS]}"
+            summary = f"Instruction: {instruction[:INSTRUCTION_SUMMARY_CHARS]}"
 
         files = await self._session.execute(
             select(ContextFile.name, ContextFile.extracted_text)
@@ -194,10 +221,9 @@ class SqlRefineStore:
             source=source,
             summary=summary,
             instruction=instruction,
-            draft=row.draft,
             current_content=current_content,
-            task_type=row.task_type,
-            target_model=row.target_model,
+            task_type=task_type,
+            target_model=target_model,
             strategies=strategies,
             task_label=task_label,
             model_label=model_label,
@@ -218,7 +244,7 @@ class SqlRefineStore:
         # Only the lease holder may write; a deleted prompt or a taken-over lease means it is not us.
         row = (
             await self._session.execute(
-                select(Prompt.title, Prompt.task_type, Prompt.target_model, Prompt.draft, Prompt.version_count)
+                select(Prompt.version_count)
                 .where(Prompt.id == job.prompt_id, Prompt.refine_token == job.token)
                 .with_for_update()
             )
@@ -249,13 +275,6 @@ class SqlRefineStore:
             .where(Prompt.id == job.prompt_id)
             .values(
                 version_count=n,
-                search_text=build_search_text(
-                    row.title,
-                    maps.task_types[row.task_type].label,
-                    maps.target_models[row.target_model].label,
-                    row.draft,
-                    content,
-                ),
                 updated_at=func.now(),
                 refine_started_at=None,
                 refine_token=None,

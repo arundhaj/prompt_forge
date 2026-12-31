@@ -15,14 +15,16 @@ from google.genai import types
 from api.controllers.refine_controller import get_prompt_refiner, get_refine_service
 from api.llm.prompt_refiner import PromptRefiner
 from api.main import app
-from api.services.prompts_service import OptionRef, PromptNotFoundError, RefineInProgressError, VersionData
-from api.services.refine_service import (
-    EmptyDraftError,
-    NothingToRefineError,
-    RefineJob,
-    RefineService,
-    VersionConflictError,
+from api.services.prompts_service import (
+    InvalidPromptInputError,
+    OptionMaps,
+    OptionRef,
+    PromptNotFoundError,
+    RefineInProgressError,
+    VersionData,
+    _Option,
 )
+from api.services.refine_service import RefineJob, RefineService, VersionConflictError, resolve_settings
 
 PID = uuid.uuid4()
 NOW = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
@@ -65,9 +67,11 @@ class FakeStore:
         self.job = job
         self.events: list[str] = []
         self.written: tuple[str, str] | None = None
+        self.settings: tuple[str | None, str | None] | None = None
 
-    async def begin(self, prompt_id, mode, instruction, base_version) -> RefineJob:
-        self.events.append(f"begin:{mode}:{base_version}")
+    async def begin(self, prompt_id, instruction, base_version, task_type=None, target_model=None) -> RefineJob:
+        self.events.append(f"begin:{base_version}")
+        self.settings = (task_type, target_model)
         if isinstance(self.job, Exception):
             raise self.job
         return self.job
@@ -98,8 +102,7 @@ def make_job(**kw: Any) -> RefineJob:
         token=uuid.uuid4(),
         source="refined",
         summary="Refined for Gemini (Code Review)",
-        instruction=None,
-        draft="a {draft}",
+        instruction="Write a code review prompt",
         current_content=None,
         task_type="code_review",
         target_model="gemini",
@@ -121,47 +124,46 @@ def post(client: TestClient, **body: Any):
     return client.post(f"/prompts/{PID}/refine", json=body)
 
 
-def test_refine_draft_creates_version(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_first_refine_creates_version_from_instruction(monkeypatch: pytest.MonkeyPatch) -> None:
     requests = fake_model(monkeypatch, " Better one ")
     store = FakeStore(make_job())
 
-    response = post(use(store), mode="draft", base_version=0)
+    response = post(use(store), instruction="  Write a code review prompt ", base_version=0)
 
     assert response.status_code == 201
     assert response.headers["Location"] == f"/prompts/{PID}/versions/2"
     body = response.json()
     assert body["n"] == 2 and body["source"] == "refined" and body["content"] == "Better one"
     assert body["task_type"] == {"code": "code_review", "label": "Code Review"}
-    assert store.events == ["begin:draft:0", "complete"]
+    assert store.events == ["begin:0", "complete"]
     assert store.written == ("Better one", "gemini-test")
     text = requests[0].contents[0].parts[0].text
     assert "<task_type>Code Review</task_type>" in text
     assert "<target_model>Gemini</target_model>" in text
     assert "Concise" in text and 'name="notes.md"' in text and "file text" in text
-    assert "<draft_prompt>\na {draft}\n</draft_prompt>" in text
+    assert "<user_instructions>\nWrite a code review prompt\n</user_instructions>" in text
+    assert "<draft_prompt>" not in text and "<current_prompt>" not in text
 
 
-def test_refine_instruction_sends_current_content(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_refine_revision_sends_current_content(monkeypatch: pytest.MonkeyPatch) -> None:
     requests = fake_model(monkeypatch, "Tighter")
     job = make_job(source="rerefined", instruction="Tighten it", current_content="Old version")
 
-    response = post(use(FakeStore(job)), mode="instruction", instruction="  Tighten it ")
+    response = post(use(FakeStore(job)), instruction="  Tighten it ")
 
     assert response.status_code == 201
     assert response.json()["source"] == "rerefined"
     text = requests[0].contents[0].parts[0].text
     assert "<current_prompt>\nOld version\n</current_prompt>" in text
     assert "<instruction>\nTighten it\n</instruction>" in text
-    assert "<draft_prompt>" not in text
+    assert "<user_instructions>" not in text
 
 
-def test_refine_instruction_with_current_prompt_overrides_stored(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_refine_revision_with_current_prompt_overrides_stored(monkeypatch: pytest.MonkeyPatch) -> None:
     requests = fake_model(monkeypatch, "Tighter")
     job = make_job(source="rerefined", instruction="Tighten it", current_content="Stored latest")
 
-    response = post(
-        use(FakeStore(job)), mode="instruction", instruction="Tighten it", current_prompt="  Edited by user \n"
-    )
+    response = post(use(FakeStore(job)), instruction="Tighten it", current_prompt="  Edited by user \n")
 
     assert response.status_code == 201
     text = requests[0].contents[0].parts[0].text
@@ -169,29 +171,29 @@ def test_refine_instruction_with_current_prompt_overrides_stored(monkeypatch: py
     assert "Stored latest" not in text
 
 
-def test_refine_instruction_blank_current_prompt_uses_stored(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_refine_revision_blank_current_prompt_uses_stored(monkeypatch: pytest.MonkeyPatch) -> None:
     requests = fake_model(monkeypatch, "Tighter")
     job = make_job(source="rerefined", instruction="Tighten it", current_content="Stored latest")
 
-    response = post(use(FakeStore(job)), mode="instruction", instruction="Tighten it", current_prompt="   ")
+    response = post(use(FakeStore(job)), instruction="Tighten it", current_prompt="   ")
 
     assert response.status_code == 201
     assert "<current_prompt>\nStored latest\n</current_prompt>" in requests[0].contents[0].parts[0].text
 
 
-def test_refine_draft_ignores_current_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_first_refine_ignores_current_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
     requests = fake_model(monkeypatch, "Better")
 
-    response = post(use(FakeStore(make_job())), mode="draft", current_prompt="Should be ignored")
+    response = post(use(FakeStore(make_job())), instruction="Do it", current_prompt="Should be ignored")
 
     assert response.status_code == 201
     text = requests[0].contents[0].parts[0].text
-    assert "<draft_prompt>\na {draft}\n</draft_prompt>" in text
+    assert "<user_instructions>" in text
     assert "Should be ignored" not in text and "<current_prompt>" not in text
 
 
 def test_refine_rejects_too_long_current_prompt() -> None:
-    response = post(use(FakeStore(make_job())), mode="draft", current_prompt="x" * 100_001)
+    response = post(use(FakeStore(make_job())), instruction="Do it", current_prompt="x" * 100_001)
     assert response.status_code == 422
 
 
@@ -205,28 +207,21 @@ def test_refine_rejects_too_long_current_prompt() -> None:
 )
 def test_refine_store_errors(exc: Exception, status: int, detail: str) -> None:
     store = FakeStore(exc)
-    response = post(use(store), mode="draft")
+    response = post(use(store), instruction="Do it")
     assert response.status_code == status
     assert response.json() == {"detail": detail}
-    assert store.events == ["begin:draft:None"]  # no lease was taken, so none to release
-
-
-@pytest.mark.parametrize("exc", [EmptyDraftError(), NothingToRefineError()])
-def test_refine_unprocessable(exc: Exception) -> None:
-    response = post(use(FakeStore(exc)), mode="draft")
-    assert response.status_code == 422
-    assert response.json()["detail"][0]["loc"] == ["body", "mode"]
+    assert store.events == ["begin:None"]  # no lease was taken, so none to release
 
 
 @pytest.mark.parametrize(
     "body",
     [
-        {"mode": "nope"},
         {},
-        {"mode": "instruction"},
-        {"mode": "instruction", "instruction": "   "},
-        {"mode": "instruction", "instruction": "x" * 10_001},
-        {"mode": "draft", "base_version": -1},
+        {"instruction": None},
+        {"instruction": "   "},
+        {"instruction": ""},
+        {"instruction": "x" * 10_001},
+        {"instruction": "Do it", "base_version": -1},
     ],
 )
 def test_refine_rejects_invalid_body(body: dict[str, Any]) -> None:
@@ -237,18 +232,18 @@ def test_refine_rejects_invalid_body(body: dict[str, Any]) -> None:
 
 def test_refine_invalid_uuid() -> None:
     client = use(FakeStore(make_job()))
-    assert client.post("/prompts/not-a-uuid/refine", json={"mode": "draft"}).status_code == 422
+    assert client.post("/prompts/not-a-uuid/refine", json={"instruction": "Do it"}).status_code == 422
 
 
 def test_refine_without_api_key_releases_lease(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("GOOGLE_API_KEY")
     store = FakeStore(make_job())
 
-    response = post(use(store), mode="draft")
+    response = post(use(store), instruction="Do it")
 
     assert response.status_code == 503
     assert "GOOGLE_API_KEY" in response.json()["detail"]
-    assert store.events == ["begin:draft:None", "release"]
+    assert store.events == ["begin:None", "release"]
 
 
 @pytest.mark.parametrize(
@@ -265,10 +260,10 @@ def test_refine_unusable_reply_releases_lease(
     fake_model(monkeypatch, text, finish_reason)
     store = FakeStore(make_job())
 
-    response = post(use(store), mode="draft")
+    response = post(use(store), instruction="Do it")
 
     assert response.status_code == 502
-    assert store.events == ["begin:draft:None", "release"]
+    assert store.events == ["begin:None", "release"]
     assert store.written is None
 
 
@@ -280,11 +275,11 @@ def test_refine_model_error_releases_lease(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setattr(Gemini, "generate_content_async", generate)
     store = FakeStore(make_job())
 
-    response = post(use(store), mode="draft")
+    response = post(use(store), instruction="Do it")
 
     assert response.status_code == 502
     assert response.json() == {"detail": "Prompt refinement failed while calling the model."}
-    assert store.events == ["begin:draft:None", "release"]
+    assert store.events == ["begin:None", "release"]
 
 
 def test_get_prompt_refiner_is_overridable(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -299,7 +294,56 @@ def test_get_prompt_refiner_is_overridable(monkeypatch: pytest.MonkeyPatch) -> N
     store = FakeStore(make_job())
     app.dependency_overrides[get_refine_service] = lambda: RefineService(store, StubRefiner())  # type: ignore[arg-type]
 
-    response = post(TestClient(app), mode="draft")
+    response = post(TestClient(app), instruction="Do it")
 
     assert response.status_code == 201
     assert response.json()["content"] == "From stub"
+
+
+def test_refine_passes_task_and_model_to_store(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_model(monkeypatch, "Better")
+    store = FakeStore(make_job())
+    r = post(use(store), instruction="x", task_type="summarise", target_model="claude")
+    assert r.status_code == 201
+    assert store.settings == ("summarise", "claude")
+    store = FakeStore(make_job())
+    post(use(store), instruction="x", task_type=None)
+    assert store.settings == (None, None)
+
+
+def test_refine_invalid_codes_422() -> None:
+    errors = [("task_type", "Unknown or inactive task type: zz"), ("target_model", "Unknown or inactive target model: q")]
+    store = FakeStore(InvalidPromptInputError(errors))
+    r = post(use(store), instruction="x", task_type="zz", target_model="q")
+    assert r.status_code == 422
+    assert [e["loc"] for e in r.json()["detail"]] == [["body", "task_type"], ["body", "target_model"]]
+    assert store.events == ["begin:None"]
+
+
+def _maps() -> OptionMaps:
+    def opts(*rows: tuple[str, bool, bool]) -> dict[str, _Option]:
+        return {c: _Option(c.title(), i, active, default) for i, (c, active, default) in enumerate(rows)}
+
+    return OptionMaps(
+        task_types=opts(("a", True, True), ("b", True, False), ("old", False, False)),
+        target_models=opts(("m1", True, True), ("m2", True, False)),
+    )
+
+
+def test_resolve_settings_precedence() -> None:
+    maps = _maps()
+    assert resolve_settings(maps, "b", "m2", "a", "m1") == ("b", "m2")  # request wins
+    assert resolve_settings(maps, None, None, "b", "m2") == ("b", "m2")  # then the latest version
+    assert resolve_settings(maps, None, None, None, None) == ("a", "m1")  # then the default
+    assert resolve_settings(maps, None, None, "old", "m2") == ("a", "m2")  # a retired latest value is skipped
+
+
+def test_resolve_settings_errors() -> None:
+    maps = _maps()
+    with pytest.raises(InvalidPromptInputError) as exc:
+        resolve_settings(maps, "old", "nope", None, None)
+    assert [f for f, _ in exc.value.errors] == ["task_type", "target_model"]
+    maps.task_types["a"] = _Option("A", 0, True, False)  # no default configured
+    with pytest.raises(InvalidPromptInputError) as exc:
+        resolve_settings(maps, None, None, None, None)
+    assert [f for f, _ in exc.value.errors] == ["task_type"]

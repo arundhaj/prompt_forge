@@ -27,7 +27,6 @@ class Defaults(BaseModel):
 
 
 class Limits(BaseModel):
-    max_draft_chars: int = limits.MAX_DRAFT_CHARS
     max_instruction_chars: int = limits.MAX_INSTRUCTION_CHARS
     max_title_chars: int = limits.MAX_TITLE_CHARS
     max_note_chars: int = limits.MAX_NOTE_CHARS

@@ -49,7 +49,7 @@ def test_options_shape_and_defaults() -> None:
         "target_model": "gemini",
         "strategies": ["cot", "xml"],
     }
-    assert body["limits"]["max_draft_chars"] == 10_000
+    assert "max_draft_chars" not in body["limits"]
     assert body["limits"]["max_file_bytes"] == 1_048_576
     assert ".pdf" in body["limits"]["file_extensions"]
 

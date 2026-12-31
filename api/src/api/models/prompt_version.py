@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, Computed, ForeignKey, ForeignKeyConstraint, Text, text
+from sqlalchemy import CheckConstraint, Computed, ForeignKey, ForeignKeyConstraint, Index, Text, text
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -31,8 +31,26 @@ class PromptVersion(CreatedAtMixin, Base):
             "(source IN ('refined', 'rerefined')) = (refined_with IS NOT NULL)",
             name="refined_with_matches_source",
         ),
-        CheckConstraint("instruction IS NULL OR source = 'rerefined'", name="instruction_only_rerefined"),
+        CheckConstraint(
+            "(source IN ('refined', 'rerefined')) = (instruction IS NOT NULL)",
+            name="instruction_matches_source",
+        ),
         CheckConstraint("array_position(strategies, NULL) IS NULL", name="strategies_no_nulls"),
+        # Library task-type filter: the filter applies to each prompt's latest version only.
+        Index("prompt_versions_by_task", "task_type", "prompt_id"),
+        # Library search (ILIKE on content / instruction); pg_trgm comes from the initial migration.
+        Index(
+            "prompt_versions_content_trgm",
+            "content",
+            postgresql_using="gin",
+            postgresql_ops={"content": "gin_trgm_ops"},
+        ),
+        Index(
+            "prompt_versions_instruction_trgm",
+            "instruction",
+            postgresql_using="gin",
+            postgresql_ops={"instruction": "gin_trgm_ops"},
+        ),
     )
 
     prompt_id: Mapped[uuid.UUID] = mapped_column(
@@ -43,7 +61,7 @@ class PromptVersion(CreatedAtMixin, Base):
     summary: Mapped[str] = mapped_column(Text)
     content: Mapped[str] = mapped_column(Text)
     char_count: Mapped[int] = mapped_column(Computed("char_length(content)", persisted=True))
-    # Snapshots of the prompt's settings; FKs to the lookups (retire options with is_active, never delete them).
+    # The settings chosen for this refine (the prompt itself no longer stores them); FKs to the lookups (retire options with is_active, never delete them).
     task_type: Mapped[str] = mapped_column(ForeignKey("task_types.code"))
     target_model: Mapped[str] = mapped_column(ForeignKey("target_models.code"))
     strategies: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))

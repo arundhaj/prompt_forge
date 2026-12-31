@@ -36,8 +36,8 @@ export function useWorkbench(promptId: string | undefined, resetKey: unknown) {
   const [output, setOutput] = useState('')
   const [loadState, setLoadState] = useState<LoadState>('ready')
   const [busy, setBusy] = useState<Busy>('idle')
-  const [draftError, setDraftError] = useState<string | null>(null)
-  // Once a version exists the textarea holds a revision instruction; the stored draft stays untouched.
+  const [instructionError, setInstructionError] = useState<string | null>(null)
+  // The textarea text: what to build (no versions yet) or how to revise (versions exist).
   const [instruction, setInstructionState] = useState('')
 
   // The id whose data is currently in state; lets us skip a reload right after we created it.
@@ -50,16 +50,19 @@ export function useWorkbench(promptId: string | undefined, resetKey: unknown) {
   const latestRef = useRef(0)
 
   const applyPrompt = useCallback((prompt: Prompt, includeOutput: boolean) => {
-    const next = formFromPrompt(prompt)
-    setForm(next)
+    const next = formFromPrompt(prompt, options)
+    // After a save the user's unsent picker choices must survive; only a load resets them.
+    setForm((prev) => (includeOutput ? next : { ...next, taskType: prev.taskType, targetModel: prev.targetModel }))
     setSaved(next)
     setId(prompt.id)
     promptIdRef.current = prompt.id
     latestRef.current = prompt.latest_version?.n ?? 0
     setVersionCount(prompt.version_count)
-    setInstructionState('')
-    if (includeOutput) setOutput(prompt.latest_version?.content ?? '')
-  }, [])
+    if (includeOutput) {
+      setInstructionState('')
+      setOutput(prompt.latest_version?.content ?? '')
+    }
+  }, [options])
 
   useEffect(() => {
     // Right after the first save we already hold this prompt; don't reload or cancel the refine.
@@ -67,7 +70,7 @@ export function useWorkbench(promptId: string | undefined, resetKey: unknown) {
 
     epoch.current += 1
     setBusy('idle')
-    setDraftError(null)
+    setInstructionError(null)
 
     if (!promptId) {
       loadedId.current = null
@@ -106,37 +109,29 @@ export function useWorkbench(promptId: string | undefined, resetKey: unknown) {
   const update = useCallback(
     <K extends keyof PromptForm>(field: K, value: PromptForm[K]) => {
       setForm((prev) => ({ ...prev, [field]: value }))
-      if (field === 'draft') setDraftError(null)
     },
     [],
   )
 
   const setInstruction = useCallback((value: string) => {
     setInstructionState(value)
-    setDraftError(null)
+    setInstructionError(null)
   }, [])
 
   const refine = useCallback(async () => {
     if (busy !== 'idle') return
 
     const revising = versionCount > 0
-    const draft = form.draft
-    if (revising) {
-      if (!instruction.trim()) {
-        setDraftError('Enter an instruction to refine the prompt.')
-        return
-      }
-      if (instruction.length > options.limits.max_instruction_chars) {
-        setDraftError(
-          `Instruction must be at most ${options.limits.max_instruction_chars.toLocaleString()} characters.`,
-        )
-        return
-      }
-    } else if (!draft.trim()) {
-      setDraftError('Enter a draft to refine.')
+    if (!instruction.trim()) {
+      setInstructionError(
+        revising ? 'Enter an instruction to refine the prompt.' : 'Describe what you want the prompt to do.',
+      )
       return
-    } else if (draft.length > options.limits.max_draft_chars) {
-      setDraftError(`Draft must be at most ${options.limits.max_draft_chars.toLocaleString()} characters.`)
+    }
+    if (instruction.length > options.limits.max_instruction_chars) {
+      setInstructionError(
+        `Text must be at most ${options.limits.max_instruction_chars.toLocaleString()} characters.`,
+      )
       return
     }
 
@@ -149,10 +144,7 @@ export function useWorkbench(promptId: string | undefined, resetKey: unknown) {
       if (!id) {
         const created = await createPrompt({
           title: form.title,
-          task_type: form.taskType,
-          target_model: form.targetModel,
           strategies: form.strategies,
-          draft,
         })
         if (stale()) return
         loadedId.current = created.id
@@ -160,8 +152,6 @@ export function useWorkbench(promptId: string | undefined, resetKey: unknown) {
         navigate(`/workbench/${created.id}`, { replace: true })
       } else if (saved) {
         const patch = diffForm(form, saved)
-        // The draft is fixed once a version exists; never send it.
-        if (revising) delete patch.draft
         if (Object.keys(patch).length > 0) {
           const updated = await updatePrompt(id, patch)
           if (stale()) return
@@ -180,20 +170,16 @@ export function useWorkbench(promptId: string | undefined, resetKey: unknown) {
     setBusy('refining')
     try {
       // `applyPrompt` above may have just refreshed the base version, so read it from the ref.
-      const version = await refinePromptById(
-        promptIdRef.current,
-        revising
-          ? {
-              mode: 'instruction',
-              instruction,
-              current_prompt: output,
-              base_version: latestRef.current,
-            }
-          : { mode: 'draft', base_version: latestRef.current },
-      )
+      const version = await refinePromptById(promptIdRef.current, {
+        instruction,
+        task_type: form.taskType,
+        target_model: form.targetModel,
+        current_prompt: revising ? output : null,
+        base_version: revising ? latestRef.current : null,
+      })
       if (stale()) return
       setOutput(version.content)
-      if (revising) setInstructionState('')
+      setInstructionState('')
       latestRef.current = version.n
       setVersionCount((count) => Math.max(count + 1, version.n))
     } catch (error) {
@@ -230,7 +216,7 @@ export function useWorkbench(promptId: string | undefined, resetKey: unknown) {
     setOutput,
     loadState,
     busy,
-    draftError,
+    instructionError,
     instruction,
     setInstruction,
     dirty: isDirty(form, saved),

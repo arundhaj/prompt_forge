@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -7,7 +8,6 @@ from fastapi.testclient import TestClient
 from api.controllers.prompts_controller import get_prompts_service
 from api.main import app
 from api.services.prompts_service import (
-    DraftFixedError,
     InvalidCursorError,
     InvalidPromptInputError,
     OptionRef,
@@ -15,8 +15,7 @@ from api.services.prompts_service import (
     PromptNotFoundError,
     PromptPage,
     PromptSummaryData,
-    RefineInProgressError,
-    build_search_text,
+    PromptsService,
     decode_cursor,
     encode_cursor,
     escape_like,
@@ -30,10 +29,9 @@ def make_detail(**kw: Any) -> PromptDetail:
     base: dict[str, Any] = dict(
         id=PID,
         title="T",
-        task_type=OptionRef("code_review", "Code Review"),
-        target_model=OptionRef("gemini", "Gemini"),
+        task_type=None,
+        target_model=None,
         strategies=[OptionRef("concise", "Concise")],
-        draft="",
         files=[],
         latest_version=None,
         version_count=0,
@@ -101,11 +99,59 @@ def test_escape_like() -> None:
     assert escape_like(r"50%_off\x") == r"50\%\_off\\x"
 
 
-def test_build_search_text() -> None:
-    assert build_search_text("My Title", "Code Review", "Gemini", "Draft", "Body") == (
-        "my title\ncode review\ngemini\ndraft\nbody"
-    )
-    assert build_search_text("a", "b", "c", "", None).endswith("\n\n")
+class _Result:
+    def all(self) -> list[Any]:
+        return []
+
+
+class _CapturingSession:
+    """Records the statements list_prompts builds; returns no rows."""
+
+    def __init__(self) -> None:
+        self.statements: list[Any] = []
+
+    async def scalar(self, stmt: Any) -> int:
+        self.statements.append(stmt)
+        return 0
+
+    async def execute(self, stmt: Any) -> _Result:
+        self.statements.append(stmt)
+        return _Result()
+
+
+def test_list_search_sql() -> None:
+    from sqlalchemy.dialects import postgresql
+
+    session = _CapturingSession()
+    service = PromptsService(session)  # type: ignore[arg-type]
+    asyncio.run(service.list_prompts(q="50%_off", task_type=None, limit=10, cursor=None))
+    for stmt in session.statements:
+        sql = str(stmt.compile(dialect=postgresql.dialect())).lower()
+        assert "prompts.title ilike" in sql
+        assert "prompts.id in (select" in sql and "union" in sql
+        assert "prompt_versions_2.content ilike" in sql and "prompt_versions_1.instruction ilike" in sql
+        assert "prompt_versions_2.n = prompts_1.version_count" in sql
+        assert "search_text" not in sql and "draft" not in sql
+    params = session.statements[0].compile(dialect=postgresql.dialect()).params
+    assert set(params.values()) >= {"%50\\%\\_off%"}
+
+
+def test_list_task_filter_uses_latest_version() -> None:
+    from sqlalchemy.dialects import postgresql
+
+    session = _CapturingSession()
+    asyncio.run(PromptsService(session).list_prompts(q=None, task_type="code_review", limit=10, cursor=None))  # type: ignore[arg-type]
+    for stmt in session.statements:
+        sql = str(stmt.compile(dialect=postgresql.dialect())).lower()
+        assert "prompt_versions.task_type =" in sql
+        assert "prompt_versions.n = prompts.version_count" in sql
+    page_sql = str(session.statements[1].compile(dialect=postgresql.dialect())).lower()
+    assert "left outer join prompt_versions" in page_sql and "prompts.task_type" not in page_sql
+
+
+def test_detail_task_and_model_null_without_versions() -> None:
+    body = client(FakeService()).get(f"/prompts/{PID}").json()
+    assert body["task_type"] is None and body["target_model"] is None and body["latest_version"] is None
 
 
 # list
@@ -145,9 +191,7 @@ def test_create_with_defaults() -> None:
     r = client(svc).post("/prompts", json={})
     assert r.status_code == 201
     assert r.headers["location"] == f"/prompts/{PID}"
-    assert svc.calls[0][1] == {
-        "title": None, "task_type": None, "target_model": None, "strategies": None, "draft": None,
-    }
+    assert svc.calls[0][1] == {"title": None, "strategies": None}
     assert r.json()["latest_version"] is None
 
 
@@ -164,15 +208,20 @@ def test_create_422s() -> None:
     c = client(FakeService())
     assert c.post("/prompts", json={"title": "x" * 81}).status_code == 422
     assert c.post("/prompts", json={"title": " " + "x" * 80 + " "}).status_code == 201
-    assert c.post("/prompts", json={"draft": "x" * 10_001}).status_code == 422
     assert c.post("/prompts", json={"strategies": ["a", "a"]}).status_code == 422
 
 
-def test_create_unknown_code_422() -> None:
-    svc = FakeService(InvalidPromptInputError([("task_type", "Unknown or inactive task type: zz")]))
-    r = client(svc).post("/prompts", json={"task_type": "zz"})
+def test_create_ignores_task_and_model() -> None:
+    svc = FakeService()
+    assert client(svc).post("/prompts", json={"task_type": "zz", "target_model": "q"}).status_code == 201
+    assert svc.calls[0][1] == {"title": None, "strategies": None}
+
+
+def test_create_unknown_strategy_422() -> None:
+    svc = FakeService(InvalidPromptInputError([("strategies", "Unknown or inactive strategy: zz")]))
+    r = client(svc).post("/prompts", json={"strategies": ["zz"]})
     assert r.status_code == 422
-    assert r.json()["detail"][0]["loc"] == ["body", "task_type"]
+    assert r.json()["detail"][0]["loc"] == ["body", "strategies"]
 
 
 # get
@@ -205,21 +254,15 @@ def test_patch_404() -> None:
     assert client(FakeService(PromptNotFoundError())).patch(f"/prompts/{PID}", json={}).status_code == 404
 
 
-def test_patch_draft_fixed_409() -> None:
-    r = client(FakeService(DraftFixedError())).patch(f"/prompts/{PID}", json={"draft": "x"})
-    assert r.status_code == 409
-    assert r.json() == {"detail": "The draft is fixed after the first version"}
-
-
-def test_patch_refine_active_409() -> None:
-    r = client(FakeService(RefineInProgressError())).patch(f"/prompts/{PID}", json={"draft": "x"})
-    assert r.status_code == 409
+def test_patch_ignores_task_and_model() -> None:
+    svc = FakeService()
+    client(svc).patch(f"/prompts/{PID}", json={"title": "x", "task_type": "zz", "target_model": "q"})
+    assert svc.calls[0][1] == {"title": "x"}
 
 
 def test_patch_422s() -> None:
     c = client(FakeService())
     assert c.patch(f"/prompts/{PID}", json={"title": None}).status_code == 422
-    assert c.patch(f"/prompts/{PID}", json={"draft": "x" * 10_001}).status_code == 422
     assert c.patch(f"/prompts/{PID}", json={"strategies": ["a", "a"]}).status_code == 422
     r = client(FakeService(InvalidPromptInputError([("strategies", "Unknown or inactive strategy: q")]))).patch(
         f"/prompts/{PID}", json={"strategies": ["q"]}

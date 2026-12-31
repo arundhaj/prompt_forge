@@ -90,6 +90,7 @@ tbody tr:last-child>*{border-bottom:none}
   <li><strong>Lists:</strong> paginated with <code>limit</code> (default 50, max 100) and an opaque <code>cursor</code>. Responses return <code>items</code>, <code>total</code> and <code>next_cursor</code>.</li>
   <li><strong>Versions are immutable.</strong> Nothing edits or deletes a version. Saving, refining and restoring each append a new one.</li>
   <li><strong>Target model vs refining model:</strong> <code>target_model</code> is the model the prompt is <em>written for</em> (GPT-4o, Claude, …). It shapes the instructions given to the refiner. The refinement itself always runs on the server's <code>GEMINI_MODEL</code>.</li>
+  <li><strong>Task type and target model belong to a refine, not to the prompt.</strong> They are sent with each <code>/refine</code> request and saved on the version it creates. A prompt's <code>task_type</code> and <code>target_model</code> are those of its latest version, and are <code>null</code> until it has one.</li>
   <li><strong>Auth:</strong> the design has no sign-in. See <a href="#questions">open questions</a>.</li>
 </ul>
 
@@ -98,13 +99,13 @@ tbody tr:last-child>*{border-bottom:none}
 <div class="tbl"><table>
   <thead><tr><th scope="col">Method</th><th scope="col">Path</th><th scope="col">Purpose</th><th scope="col">Used by</th></tr></thead>
   <tbody>
-    <tr><td><span class="m GET">GET</span></td><td><code>/options</code></td><td>Task types, target models, strategies, limits</td><td>Workbench selects and chips, Library filter</td></tr>
+    <tr><td><span class="m GET">GET</span></td><td><code>/options</code></td><td>Task types, target models, strategies, defaults, limits</td><td>Workbench selects and chips, Library filter</td></tr>
     <tr><td><span class="m GET">GET</span></td><td><code>/prompts</code></td><td>Search and list prompts</td><td>Library table, nav count</td></tr>
     <tr><td><span class="m POST">POST</span></td><td><code>/prompts</code></td><td>Create a prompt</td><td>New prompt</td></tr>
     <tr><td><span class="m GET">GET</span></td><td><code>/prompts/{prompt_id}</code></td><td>Load one prompt with its files and latest version</td><td>Opening a prompt</td></tr>
-    <tr><td><span class="m PATCH">PATCH</span></td><td><code>/prompts/{prompt_id}</code></td><td>Update title, configuration, strategies or draft</td><td>Title field, selects, chips, draft box</td></tr>
+    <tr><td><span class="m PATCH">PATCH</span></td><td><code>/prompts/{prompt_id}</code></td><td>Update title or strategies</td><td>Title field, chips</td></tr>
     <tr><td><span class="m DELETE">DELETE</span></td><td><code>/prompts/{prompt_id}</code> <span class="tag exists">exists</span></td><td>Delete a prompt (soft delete)</td><td>Library row trash icon, confirm dialog</td></tr>
-    <tr><td><span class="m POST">POST</span></td><td><code>/prompts/{prompt_id}/refine</code></td><td>Refine the draft, or re-refine with an instruction. Creates a version. Can stream.</td><td>Refine, Re-refine, quick chips, Start over</td></tr>
+    <tr><td><span class="m POST">POST</span></td><td><code>/prompts/{prompt_id}/refine</code></td><td>Refine from an instruction (first time) or revise the current prompt. Creates a version. Can stream.</td><td>Refine, Re-refine, quick chips</td></tr>
     <tr><td><span class="m GET">GET</span></td><td><code>/prompts/{prompt_id}/versions</code></td><td>Version history without content</td><td>History sheet, Diff "Compare" select</td></tr>
     <tr><td><span class="m GET">GET</span></td><td><code>/prompts/{prompt_id}/versions/{n}</code></td><td>One version with content</td><td>Viewing an old version, Diff</td></tr>
     <tr><td><span class="m POST">POST</span></td><td><code>/prompts/{prompt_id}/versions</code></td><td>Save the edited artifact as a manual version</td><td>Save version dialog, auto-save on switch</td></tr>
@@ -122,12 +123,11 @@ tbody tr:last-child>*{border-bottom:none}
 <pre><code>{
   "id": "b3c1…",
   "title": "PR security review",          // 1–80 chars; default "Untitled prompt"
-  "task_type": "Code Review",             // one of /options task_types
-  "target_model": "Gemini 2.5 Pro",       // one of /options target_models
-  "strategies": ["Strict JSON", "Concise"], // subset of /options strategies
-  "draft": "Review pull request diffs…",  // original draft, 0–10,000 chars
+  "task_type": {"code": "code_review", "label": "Code Review"} | null,   // the latest version's; null with no versions
+  "target_model": {"code": "gemini", "label": "Gemini 2.5 Pro"} | null,   // the latest version's; null with no versions
+  "strategies": [{"code": "strict_json", "label": "Strict JSON"}, …], // subset of /options strategies
   "files": [ContextFile, …],              // at most 10
-  "latest_version": Version | null,       // with content; null = "Draft only"
+  "latest_version": Version | null,       // with content; null = no versions yet
   "version_count": 3,
   "created_at": "…",
   "updated_at": "…"
@@ -137,10 +137,10 @@ tbody tr:last-child>*{border-bottom:none}
 <pre><code>{
   "id": "b3c1…",
   "title": "PR security review",
-  "task_type": "Code Review",
-  "target_model": "Gemini 2.5 Pro",
+  "task_type": {"code": "code_review", "label": "Code Review"} | null,   // the latest version's
+  "target_model": {"code": "gemini", "label": "Gemini 2.5 Pro"} | null,   // the latest version's
   "version_count": 3,                     // 0 shows the "Draft only" chip
-  "snippet": "# Role\nYou are a senior…", // first 200 chars of the latest version, or of the draft
+  "snippet": "# Role\nYou are a senior…", // first 200 chars of the latest version; empty with no versions
   "updated_at": "…"
 }</code></pre>
 
@@ -149,8 +149,9 @@ tbody tr:last-child>*{border-bottom:none}
   "n": 3,
   "source": "rerefined",                  // refined | rerefined | manual | restored
   "summary": "Instruction: Add a severity rubric", // the note shown in history
-  "task_type": "Code Review",             // configuration when the version was made
-  "target_model": "Gemini 2.5 Pro",
+  "task_type": {"code": "code_review", "label": "Code Review"},   // settings chosen for this refine
+  "target_model": {"code": "gemini", "label": "Gemini 2.5 Pro"},
+  "strategies": [{"code": "concise", "label": "Concise"}],       // snapshot of the prompt's strategies
   "restored_from": null,                  // n of the source version when source = restored
   "char_count": 2140,
   "created_at": "…",
@@ -171,7 +172,7 @@ tbody tr:last-child>*{border-bottom:none}
 
 <div class="ep">
   <h3><span class="m GET">GET</span><code>/options</code></h3>
-  <p>The values the UI currently hard-codes. Serving them lets the backend change models and limits without a frontend release, and validation uses the same lists.</p>
+  <p>The values the UI currently hard-codes. Serving them lets the backend change models and limits without a frontend release, and validation uses the same lists. Task types and target models are used by <code>/refine</code> and the Library filter; their <code>defaults</code> are the fallback when a refine names none and the prompt has no version.</p>
 <pre><code>200 OK
 {
   "task_types": ["Code Review", "Code Generation", "Data Extraction", "System Prompt",
@@ -181,10 +182,10 @@ tbody tr:last-child>*{border-bottom:none}
   "strategies": ["Chain-of-Thought", "Few-Shot", "Strict JSON", "Concise", "XML Tags"],
   "defaults": { "task_type": "Code Generation", "target_model": "Gemini 3.5 Flash", "strategies": ["Concise"] },
   "limits": {
-    "max_draft_chars": 10000,
     "max_instruction_chars": 10000,
     "max_title_chars": 80,
     "max_note_chars": 120,
+    "max_content_chars": 100000,
     "max_files": 10,
     "max_file_bytes": 1048576,
     "file_extensions": [".md", ".txt", ".json", ".yaml", ".yml", ".py", ".ts", ".sql", ".pdf"]
@@ -201,8 +202,8 @@ tbody tr:last-child>*{border-bottom:none}
   <div class="tbl"><table>
     <thead><tr><th scope="col">Query parameter</th><th scope="col">Description</th></tr></thead>
     <tbody>
-      <tr><td><code>q</code></td><td>Case-insensitive search over title, task type, target model, draft and latest version content.</td></tr>
-      <tr><td><code>task_type</code></td><td>Exact match. Leave it out for "All".</td></tr>
+      <tr><td><code>q</code></td><td>Case-insensitive search over the title, the latest version's content and every version's instruction.</td></tr>
+      <tr><td><code>task_type</code></td><td>Task type code, exact match on the latest version. Prompts with no version never match. Leave it out for "All".</td></tr>
       <tr><td><code>sort</code></td><td><code>-updated_at</code> (default, newest first). Room for <code>title</code> and <code>-created_at</code> later.</td></tr>
       <tr><td><code>limit</code>, <code>cursor</code></td><td>Pagination.</td></tr>
     </tbody>
@@ -213,13 +214,10 @@ tbody tr:last-child>*{border-bottom:none}
 
 <div class="ep">
   <h3><span class="m POST">POST</span><code>/prompts</code></h3>
-  <p>The "New prompt" button. Every field is optional: missing values come from <code>/options</code> defaults.</p>
+  <p>The "New prompt" button. Every field is optional: missing strategies come from the <code>/options</code> defaults. Other keys, including <code>task_type</code> and <code>target_model</code>, are ignored.</p>
 <pre><code>{
   "title": "Untitled prompt",
-  "task_type": "Code Generation",
-  "target_model": "Gemini 3.5 Flash",
-  "strategies": ["Concise"],
-  "draft": ""
+  "strategies": ["concise"]
 }
 
 201 Created   Location: /prompts/{id}
@@ -229,7 +227,7 @@ Prompt</code></pre>
 
 <div class="ep">
   <h3><span class="m GET">GET</span><code>/prompts/{prompt_id}</code></h3>
-  <p>Everything the Workbench needs to open a prompt: configuration, draft, files and the latest version's content. Version history loads separately.</p>
+  <p>Everything the Workbench needs to open a prompt: title, strategies, files and the latest version's content (with its task type and target model). Version history loads separately.</p>
 <pre><code>200 OK
 Prompt</code></pre>
   <p class="muted">Errors: 404.</p>
@@ -237,14 +235,13 @@ Prompt</code></pre>
 
 <div class="ep">
   <h3><span class="m PATCH">PATCH</span><code>/prompts/{prompt_id}</code></h3>
-  <p>Partial update for the title field, task and model selects, strategy chips and the draft box. The client debounces it (about 500 ms) and sends it on blur. It never creates a version. A blank title is stored as "Untitled prompt".</p>
-<pre><code>{ "title": "PR security review", "task_type": "Code Review",
-  "target_model": "Gemini 2.5 Pro", "strategies": ["Strict JSON"], "draft": "…" }
+  <p>Partial update for the title field and strategy chips. The client debounces it (about 500 ms) and sends it on blur. It never creates a version. A blank title is stored as "Untitled prompt". Other keys, including <code>task_type</code>, <code>target_model</code> and <code>draft</code>, are ignored; those are chosen for each refine.</p>
+<pre><code>{ "title": "PR security review", "strategies": ["strict_json"] }
 
 200 OK
 Prompt</code></pre>
-  <p class="muted">Errors: 404, 422.</p>
-  <div class="note">The draft can be edited only while the prompt has no versions. After the first refine the box holds a re-refine <em>instruction</em>, which is not stored. It is sent with <code>/refine</code>. The UI's "Original draft" panel shows <code>draft</code>, which stays fixed after that.</div>
+  <p class="muted">Errors: 404, 422 (unknown or inactive strategy, duplicate strategies, null value).</p>
+  <div class="note">A running refine does not block this. The refine snapshots the strategies before it calls the model, so an edit made meanwhile applies to the next refine only, and the new version records what the refine used.</div>
 </div>
 
 <div class="ep">
@@ -268,22 +265,26 @@ Prompt</code></pre>
 
 <div class="ep">
   <h3><span class="m POST">POST</span><code>/prompts/{prompt_id}/refine</code></h3>
-  <p>Runs the Gemini refiner and appends a version. It uses the prompt's stored <code>task_type</code>, <code>target_model</code>, <code>strategies</code> and the extracted text of its context files. Three modes cover the UI's buttons:</p>
+  <p>Runs the Gemini refiner and appends a version. The request names the task type and target model for this refine; the prompt's <code>strategies</code> and the extracted text of its context files are read from the prompt. The first refine (no versions yet) writes a prompt from <code>instruction</code> and gives the version source <code>refined</code>. Later refines revise the latest version, or <code>current_prompt</code> when sent, as <code>instruction</code> says, and give <code>rerefined</code>.</p>
   <div class="tbl"><table>
-    <thead><tr><th scope="col"><code>mode</code></th><th scope="col">UI action</th><th scope="col">Input</th><th scope="col">New version <code>source</code> / <code>summary</code></th></tr></thead>
+    <thead><tr><th scope="col">Field</th><th scope="col">Description</th></tr></thead>
     <tbody>
-      <tr><td><code>draft</code></td><td>Refine, first time</td><td>The stored <code>draft</code></td><td><code>refined</code> / "Refined for {model} ({task})"</td></tr>
-      <tr><td><code>draft</code></td><td>Start over from original draft</td><td>The stored <code>draft</code></td><td><code>rerefined</code> / "Re-refined from original draft"</td></tr>
-      <tr><td><code>instruction</code></td><td>Re-refine, quick chips (Tighten, Add constraints, Add examples)</td><td>The current version's content plus <code>instruction</code></td><td><code>rerefined</code> / "Instruction: {first 110 chars}"</td></tr>
+      <tr><td><code>instruction</code></td><td>Required, 1–10,000 chars after trimming. First refine: what the prompt should do. Later: how to change the current prompt. Saved on the version.</td></tr>
+      <tr><td><code>task_type</code>, <code>target_model</code></td><td>Optional option codes. When omitted or null, the latest version's value is used, else the <code>/options</code> default, else 422. Explicit codes must be active options. The codes are saved on the new version and their labels go to the model.</td></tr>
+      <tr><td><code>current_prompt</code></td><td>Optional, up to 100,000 chars. The text to revise instead of the latest stored version, for an edited artifact. Ignored on the first refine.</td></tr>
+      <tr><td><code>base_version</code></td><td>Optional. The version the client is looking at; 409 if it is no longer the latest.</td></tr>
     </tbody>
   </table></div>
+  <p>The new version's <code>summary</code> is "Refined for {model} ({task})" for the first one and "Instruction: {first 110 chars}" after that.</p>
 <pre><code>{
-  "mode": "instruction",
   "instruction": "Tighten the wording and remove redundancy without losing meaning.",
-  "base_version": 3          // the version the user is looking at; see 409 below
+  "task_type": "code_review",        // optional
+  "target_model": "gemini",          // optional
+  "current_prompt": "# Role\n…",     // optional, the edited text
+  "base_version": 3                  // optional; see 409 below
 }
 
-201 Created
+201 Created   Location: /prompts/{id}/versions/{n}
 Version                      // with content</code></pre>
 
   <div class="note"><strong>Implementation status.</strong> The JSON response is implemented. <code>base_version</code> is optional (checked only when sent). The lease is taken in one short transaction and the version written in another, so no lock is held during the model call. Context file text is sent in full up to 100,000 characters in total. SSE streaming below is not implemented yet.</div>
@@ -308,12 +309,12 @@ data: {"status": 502, "detail": "Prompt refinement failed while calling the mode
     <tbody>
       <tr><td>404</td><td>Unknown prompt</td></tr>
       <tr><td>409</td><td>A refinement is already running for this prompt, or <code>base_version</code> is not the latest (another tab added a version).</td></tr>
-      <tr><td>422</td><td><code>mode=draft</code> with an empty draft; <code>mode=instruction</code> with no versions yet ("Nothing to re-refine yet") or an empty instruction; text over 10,000 chars.</td></tr>
+      <tr><td>422</td><td>Empty instruction; instruction over 10,000 chars or <code>current_prompt</code> over 100,000; an unknown or inactive <code>task_type</code> or <code>target_model</code> (<code>loc</code> <code>body.task_type</code> / <code>body.target_model</code>); no code given, none on the latest version and no default configured.</td></tr>
       <tr><td>502</td><td>The model call failed (<code>PromptRefinementError</code>).</td></tr>
       <tr><td>503</td><td><code>GOOGLE_API_KEY</code> not set (<code>MissingApiKeyError</code>).</td></tr>
     </tbody>
   </table></div>
-  <div class="note"><strong>Before you refine, save unsaved edits.</strong> The UI saves unsaved artifact edits as a Manual version before a refine. The client should call <code>POST /versions</code> first, then send <code>/refine</code> with the new <code>base_version</code>.</div>
+  <div class="note"><strong>Unsaved edits.</strong> The editable artifact text can be sent as <code>current_prompt</code> so the refine revises what the user sees. Alternatively the client saves it with <code>POST /versions</code> first, then sends <code>/refine</code> with the new <code>base_version</code>.</div>
 </div>
 
 
@@ -393,12 +394,11 @@ Version</code></pre>
     <tr><td>Library</td><td>Delete a row (after confirming)</td><td><code>DELETE /prompts/{id}</code>, then refresh the list and nav count</td></tr>
     <tr><td>Library</td><td>Open a row</td><td><code>GET /prompts/{id}</code>, <code>GET /prompts/{id}/versions</code></td></tr>
     <tr><td>Workbench top bar</td><td>Edit the title</td><td><code>PATCH /prompts/{id}</code></td></tr>
-    <tr><td>Studio pane</td><td>Change task type, target model or strategies; type the draft</td><td><code>PATCH /prompts/{id}</code></td></tr>
+    <tr><td>Studio pane</td><td>Change strategies</td><td><code>PATCH /prompts/{id}</code></td></tr>
     <tr><td>Studio pane</td><td>Drop or browse files</td><td><code>POST /prompts/{id}/files</code></td></tr>
     <tr><td>Studio pane</td><td>Remove a file</td><td><code>DELETE /prompts/{id}/files/{file_id}</code></td></tr>
-    <tr><td>Studio pane</td><td>Refine (Ctrl/⌘+Enter)</td><td><code>POST /prompts/{id}/refine</code> <code>mode=draft</code> (streamed)</td></tr>
-    <tr><td>Studio pane</td><td>Re-refine, quick chips</td><td>Save unsaved edits first, then <code>POST …/refine</code> <code>mode=instruction</code></td></tr>
-    <tr><td>Studio pane</td><td>Start over from original draft</td><td><code>POST …/refine</code> <code>mode=draft</code></td></tr>
+    <tr><td>Studio pane</td><td>Refine (Ctrl/⌘+Enter), with the chosen task type and target model</td><td><code>POST /prompts/{id}/refine</code> (streaming not implemented)</td></tr>
+    <tr><td>Studio pane</td><td>Re-refine, quick chips</td><td><code>POST …/refine</code> with the edited text as <code>current_prompt</code></td></tr>
     <tr><td>Artifact pane</td><td>Save version dialog</td><td><code>POST /prompts/{id}/versions</code></td></tr>
     <tr><td>Artifact pane</td><td>Switch prompts with unsaved edits</td><td><code>POST /prompts/{id}/versions</code> (no note)</td></tr>
     <tr><td>Version history</td><td>View an old version, Diff with current</td><td><code>GET /prompts/{id}/versions/{n}</code></td></tr>
@@ -412,7 +412,7 @@ Version</code></pre>
 <h2 id="client">10. What stays in the browser</h2>
 <ul>
   <li><strong>The working copy:</strong> unsaved artifact edits live in the editor until they are saved as a version. There is no server-side autosave of the artifact.</li>
-  <li><strong>The re-refine instruction</strong> until it is sent. It is cleared after a successful re-refine.</li>
+  <li><strong>The instruction and the task type / target model choice</strong> until a refine sends them. The instruction is cleared after a successful refine; afterwards it is stored on the version only.</li>
   <li><strong>Word diff, Markdown preview, the character and token estimate (chars ÷ 4), copy and downloads.</strong> They work on content the client already has.</li>
   <li><strong>UI state:</strong> theme, view mode, history sheet open or closed, mobile tab and Library filters.</li>
 </ul>
