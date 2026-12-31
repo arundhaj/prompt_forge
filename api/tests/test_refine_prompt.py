@@ -155,6 +155,46 @@ def test_refine_instruction_sends_current_content(monkeypatch: pytest.MonkeyPatc
     assert "<draft_prompt>" not in text
 
 
+def test_refine_instruction_with_current_prompt_overrides_stored(monkeypatch: pytest.MonkeyPatch) -> None:
+    requests = fake_model(monkeypatch, "Tighter")
+    job = make_job(source="rerefined", instruction="Tighten it", current_content="Stored latest")
+
+    response = post(
+        use(FakeStore(job)), mode="instruction", instruction="Tighten it", current_prompt="  Edited by user \n"
+    )
+
+    assert response.status_code == 201
+    text = requests[0].contents[0].parts[0].text
+    assert "<current_prompt>\nEdited by user\n</current_prompt>" in text
+    assert "Stored latest" not in text
+
+
+def test_refine_instruction_blank_current_prompt_uses_stored(monkeypatch: pytest.MonkeyPatch) -> None:
+    requests = fake_model(monkeypatch, "Tighter")
+    job = make_job(source="rerefined", instruction="Tighten it", current_content="Stored latest")
+
+    response = post(use(FakeStore(job)), mode="instruction", instruction="Tighten it", current_prompt="   ")
+
+    assert response.status_code == 201
+    assert "<current_prompt>\nStored latest\n</current_prompt>" in requests[0].contents[0].parts[0].text
+
+
+def test_refine_draft_ignores_current_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
+    requests = fake_model(monkeypatch, "Better")
+
+    response = post(use(FakeStore(make_job())), mode="draft", current_prompt="Should be ignored")
+
+    assert response.status_code == 201
+    text = requests[0].contents[0].parts[0].text
+    assert "<draft_prompt>\na {draft}\n</draft_prompt>" in text
+    assert "Should be ignored" not in text and "<current_prompt>" not in text
+
+
+def test_refine_rejects_too_long_current_prompt() -> None:
+    response = post(use(FakeStore(make_job())), mode="draft", current_prompt="x" * 100_001)
+    assert response.status_code == 422
+
+
 @pytest.mark.parametrize(
     ("exc", "status", "detail"),
     [

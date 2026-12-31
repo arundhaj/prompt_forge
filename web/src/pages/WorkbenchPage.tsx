@@ -80,8 +80,10 @@ export function WorkbenchPage() {
         <StudioPane
           form={wb.form}
           busy={wb.busy}
-          draftLocked={wb.draftLocked}
+          revising={wb.versionCount > 0}
+          instruction={wb.instruction}
           draftError={wb.draftError}
+          onInstruction={wb.setInstruction}
           onChange={wb.update}
           onRefine={refine}
         />

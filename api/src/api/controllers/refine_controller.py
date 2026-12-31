@@ -31,11 +31,16 @@ router = APIRouter(tags=["prompts"])
 class RefineRequest(BaseModel):
     mode: Literal["draft", "instruction"]
     instruction: str | None = Field(default=None, max_length=limits.MAX_INSTRUCTION_CHARS)
+    current_prompt: str | None = Field(
+        default=None,
+        max_length=limits.MAX_CONTENT_CHARS,
+        description="Instruction mode: the refined prompt to revise instead of the latest stored version. Ignored in draft mode.",
+    )
     base_version: int | None = Field(
         default=None, ge=0, description="Latest version the client has seen; 409 if it is no longer the latest"
     )
 
-    @field_validator("instruction")
+    @field_validator("instruction", "current_prompt")
     @classmethod
     def _strip(cls, value: str | None) -> str | None:
         return value.strip() if value is not None else None
@@ -85,7 +90,9 @@ async def refine_prompt(
     service: Annotated[RefineService, Depends(get_refine_service)],
 ) -> Any:
     try:
-        version = await service.refine(prompt_id, body.mode, body.instruction, body.base_version)
+        version = await service.refine(
+            prompt_id, body.mode, body.instruction, body.base_version, body.current_prompt
+        )
     except PromptNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Prompt not found") from None
     except RefineInProgressError:

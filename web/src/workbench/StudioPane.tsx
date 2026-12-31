@@ -13,15 +13,18 @@ import { StrategyChips } from './StrategyChips.tsx'
 interface Props {
   form: PromptForm
   busy: Busy
-  draftLocked: boolean
+  /** True once a version exists: the textarea then takes a revision instruction. */
+  revising: boolean
+  instruction: string
   draftError: string | null
+  onInstruction: (value: string) => void
   onChange: <K extends keyof PromptForm>(field: K, value: PromptForm[K]) => void
   onRefine: () => void
 }
 
 const refineLabel: Record<Busy, string> = { idle: 'Refine', saving: 'Saving…', refining: 'Refining…' }
 
-export function StudioPane({ form, busy, draftLocked, draftError, onChange, onRefine }: Props) {
+export function StudioPane({ form, busy, revising, instruction, draftError, onInstruction, onChange, onRefine }: Props) {
   const options = useOptions()
   const working = busy !== 'idle'
 
@@ -58,12 +61,13 @@ export function StudioPane({ form, busy, draftLocked, draftError, onChange, onRe
           onChange={(v) => onChange('strategies', v)}
         />
         <DraftField
-          value={form.draft}
-          maxChars={options.limits.max_draft_chars}
+          revising={revising}
+          value={revising ? instruction : form.draft}
+          originalDraft={form.draft}
+          maxChars={revising ? options.limits.max_instruction_chars : options.limits.max_draft_chars}
           error={draftError}
-          locked={draftLocked}
           disabled={working}
-          onChange={(v) => onChange('draft', v)}
+          onChange={(v) => (revising ? onInstruction(v) : onChange('draft', v))}
         />
         <ContextFilesPlaceholder />
       </Box>

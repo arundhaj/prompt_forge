@@ -105,4 +105,6 @@ export interface RefineRequest {
   instruction?: string
   /** Latest version number the client has seen; the API answers 409 if it is no longer the latest. */
   base_version?: number
+  /** Instruction mode: the refined prompt text to revise (the edited output currently shown). */
+  current_prompt?: string | null
 }

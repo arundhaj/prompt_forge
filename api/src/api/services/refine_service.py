@@ -6,7 +6,7 @@ the version is written, and the lease cleared, in another. A failed call release
 """
 
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal, Protocol
 
 from sqlalchemy import func, insert, select, update
@@ -76,9 +76,17 @@ class RefineService:
         self._refiner = refiner
 
     async def refine(
-        self, prompt_id: uuid.UUID, mode: Mode, instruction: str | None, base_version: int | None
+        self,
+        prompt_id: uuid.UUID,
+        mode: Mode,
+        instruction: str | None,
+        base_version: int | None,
+        current_prompt: str | None = None,
     ) -> VersionData:
         job = await self._store.begin(prompt_id, mode, instruction, base_version)
+        if mode == "instruction" and current_prompt:
+            # The client's text replaces the latest stored version as the thing to revise.
+            job = replace(job, current_content=current_prompt)
         try:
             content = await self._refiner.refine(
                 draft=job.draft,
