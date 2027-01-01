@@ -4,6 +4,10 @@ Prompt Forge helps you write better prompts for large language models. Draft a
 prompt, let an AI agent refine it, and keep your prompts organised in a
 searchable library.
 
+![App Screenshot](./docs/prompt-forge-screenshot.png)
+
+![App Screenshot Dark](./docs/prompt-forge-screenshot-dark.png)
+
 ## Features
 
 - **Workbench**: describe what a prompt should do, then refine it with an AI agent
